@@ -38,7 +38,10 @@ export const SECTION_STATES = ['ok', 'unavailable', 'error'] as const;
 const section = <T extends z.ZodRawShape>(shape: T) =>
   z.object({ state: z.enum(SECTION_STATES), message: z.string().optional(), ...z.object(shape).partial().shape });
 
+/** Frozen: a caller may validate `transcript_sources` against exactly these four. */
 export const TRANSCRIPT_SOURCES_V1 = ['claude', 'codex', 'gemini', 'antigravity'] as const;
+/** Sources added since, reported in their own field so that no such caller breaks. */
+export const ADDED_TRANSCRIPT_SOURCES = ['cline'] as const;
 
 export const envelopeSchema = z.object({
   contract: z.literal(API_CONTRACT),
@@ -63,6 +66,8 @@ export const versionDataSchema = z.object({
   /** Request input: JSON on stdin with --stdin; flags are for people at a terminal. */
   request_via: z.array(z.enum(['stdin', 'flags'])),
   transcript_sources: z.array(z.enum(TRANSCRIPT_SOURCES_V1)),
+  // Added in Veto 3.12.0; absent from older backends. Open-ended: expect names you do not know.
+  additional_transcript_sources: z.array(z.string()).optional(),
   node_version: z.string(),
   sqlite_ok: z.boolean(),
   /** The real path of the CLI that answered, so a caller can run `node <cli_path>` with no shell. */
@@ -133,7 +138,7 @@ export const recallSearchRequestSchema = z.object({
   project: z.string().min(1).max(1024),
   query: z.string().trim().min(1).max(500),
   limit: z.number().int().min(1).max(20).default(10),
-  source: z.enum(TRANSCRIPT_SOURCES_V1).optional(),
+  source: z.enum([...TRANSCRIPT_SOURCES_V1, ...ADDED_TRANSCRIPT_SOURCES]).optional(),
   db: z.string().max(1024).optional(),
 }).strict();
 

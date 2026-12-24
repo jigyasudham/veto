@@ -72,9 +72,14 @@ export function registerHost(spec: HostSpec, installed: Installed, runner: typeo
     const entry: Record<string, unknown> = spec.config.key === 'servers'
       ? { type: 'stdio', command, args }
       : { command, args };
-    const res = mergeServerEntry(spec.config.path, spec.config.key, entry);
+    const res = mergeServerEntry(spec.config.path, spec.config.key, entry, spec.config.defaults);
     if (res.result === 'manual') {
       return { status: 'manual', detail: `${spec.config.path} was left untouched: ${res.reason}`, instructions: [`Add this to ${spec.config.path}:`, res.snippet] };
+    }
+    // The user's own settings on the entry are kept, "off" included, so do not
+    // report an app that will not start Veto as registered.
+    if (entryDisabled(vetoEntry(readJsonConfig(spec.config.path), spec.config.key))) {
+      return { status: 'manual', detail: `veto is switched off in ${spec.name}`, instructions: [`Turn it back on in ${spec.name}'s MCP settings (${spec.config.path}).`] };
     }
     if (res.result === 'unchanged') return { status: 'already', via: 'file', detail: spec.config.path };
     return { status: res.result === 'created' ? 'registered' : 'updated', via: 'file', detail: spec.config.path, backup: res.backup };
@@ -137,6 +142,8 @@ function entryFromToml(section: string): { command: string; args: string[] } | n
 function entryFromJson(entry: unknown): { command: string; args: string[] } | null {
   if (!entry || typeof entry !== 'object') return null;
   const e = entry as Record<string, unknown>;
+  // Cline's CLI nests it: { transport: { type, command, args } }
+  if (e.transport && typeof e.transport === 'object') return entryFromJson(e.transport);
   // Zed's older shape nests it: { command: { path, args } }
   if (e.command && typeof e.command === 'object') {
     const c = e.command as Record<string, unknown>;

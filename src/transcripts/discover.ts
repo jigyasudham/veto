@@ -1,10 +1,10 @@
 // Session discovery for CLIs without a statusline mapping (v3.2; Claude added
 // as a fallback in 3.3.x, for installs that never enabled the Veto statusline;
-// Antigravity CLI added in 3.8.0).
+// Antigravity CLI added in 3.8.0; Cline in 3.12.0).
 //
 // Claude Code renders a statusline on every turn and hands Veto both its session
 // id and transcript path, so `mapping.ts` just UPSERTs what it is given. Codex,
-// Gemini and Antigravity expose no such hook — Veto only runs inside them as an
+// Gemini, Antigravity and Cline expose no such hook — Veto only runs inside them as an
 // MCP server, which never sees the host's own transcript path. So for those the mapping
 // has to be DISCOVERED from disk instead: find the session files, read which
 // project each belongs to, and record the same session_map rows the statusline
@@ -20,7 +20,8 @@
 import { readdirSync, statSync, existsSync, openSync, readSync, closeSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { clineDataDir } from '../cline-paths.js';
 import { recordSessionMapping } from './mapping.js';
 import { claudeProjectsDir, claudeProjectSlug, sameClaudeSlug } from './claude-paths.js';
 import { projectKey } from './project-key.js';
@@ -287,6 +288,42 @@ export function discoverAntigravitySessions(limit = MAX_CANDIDATES): DiscoveredS
   });
 }
 
+/** Where Cline keeps its sessions, resolved with the overrides Cline itself honours. */
+export function clineSessionsDir(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  const explicit = env.CLINE_SESSION_DATA_DIR?.trim();
+  return explicit || join(clineDataDir(home, env), 'sessions');
+}
+
+/** A chat Cline has created but nothing has been said in yet: nothing to recall. */
+const CLINE_EMPTY_RE = /"messages"\s*:\s*\[\s*\]/;
+
+/**
+ * Cline (CLI, VS Code and JetBrains share this folder):
+ * ~/.cline/data/sessions/<id>/<id>.messages.json, with the project folder in the
+ * manifest beside it, <id>.json. A subagent's chat is written into its parent's
+ * folder under another name, so only the file named after the folder is a session.
+ */
+export function discoverClineSessions(limit = MAX_CANDIDATES): DiscoveredSession[] {
+  const root = clineSessionsDir();
+  let entries;
+  try { entries = readdirSync(root, { withFileTypes: true }); } catch { return []; }
+  const files = entries.filter(e => e.isDirectory()).map(e => join(root, e.name, `${e.name}.messages.json`));
+  const out: DiscoveredSession[] = [];
+  for (const { path, mtimeMs } of newestFirst(files, limit)) {
+    const head = readHead(path);
+    if (!head || CLINE_EMPTY_RE.test(head.slice(0, 4096))) continue;
+    const id = basename(path, '.messages.json');
+    let projectDir: string | null = null;
+    try {
+      const m = JSON.parse(readFileSync(join(dirname(path), `${id}.json`), 'utf8')) as Record<string, unknown>;
+      // The folder Cline was working in, as for Codex; the workspace root only when that is absent.
+      for (const dir of [m.cwd, m.workspace_root]) if (typeof dir === 'string' && dir) { projectDir = dir; break; }
+    } catch { projectDir = null; }
+    out.push({ source: 'cline', sourceSessionId: id, transcriptPath: path, projectDir, mtimeMs });
+  }
+  return out;
+}
+
 const CLAUDE_SESSION_FILE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
 
 /**
@@ -332,7 +369,8 @@ export function discoverSessions(source: TranscriptSource, limit = MAX_CANDIDATE
     if (source === 'claude') sessions = projectDir ? discoverClaudeSessions(projectDir, limit) : [];
     else if (source === 'codex') sessions = discoverCodexSessions(limit);
     else if (source === 'gemini') sessions = discoverGeminiSessions(limit);
-    else sessions = discoverAntigravitySessions(limit);
+    else if (source === 'antigravity') sessions = discoverAntigravitySessions(limit);
+    else sessions = discoverClineSessions(limit);
   } catch {
     return { scanned: 0, recorded: 0, sessions: [] };
   }

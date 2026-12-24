@@ -119,6 +119,9 @@ export const memoryHandlers: HandlerMap = {
       query,
       type: args?.type ? String(args.type) as KnowledgeType : undefined,
       project_dir: projectDir,
+      // An entry stored before Veto knew the project has none, and would otherwise
+      // vanish from search as soon as a session is saved or restored.
+      include_unscoped: true,
       limit: typeof args?.limit === 'number' ? args.limit : 10,
     });
     // Stored memory is what someone chose to keep; the archived chats hold

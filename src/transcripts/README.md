@@ -42,6 +42,7 @@ fixtures in `tests/transcripts/fixtures/` are the drift canaries.
 | `claude` | `~/.claude/projects/**/<id>.jsonl` | statusline hook writes `session_map` | one line per turn |
 | `codex` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | discovered on disk; project from `session_meta.cwd` | two interleaved streams |
 | `gemini` | `~/.gemini/tmp/<project>/chats/session-*.jsonl` | discovered on disk; project from `.project_root` | append-only *revisions* |
+| `cline` | `~/.cline/data/sessions/<id>/<id>.messages.json` | discovered on disk; project from `cwd` in `<id>.json` | one JSON document, rewritten whole |
 
 **Discovery instead of a hook.** Only Claude Code exposes a statusline that hands
 Veto its session id and transcript path. Codex and Gemini don't, and Veto (an MCP
@@ -168,6 +169,7 @@ expand path and that a pasted secret never leaks through any stage.
 | `mapping.ts` | session→transcript map (statusline UPSERT) |
 | `archive.ts` | L0 gzip capture (dedup, best-effort) |
 | `adapters/claude.ts` | Claude JSONL → normalized masked events |
+| `adapters/cline.ts` | finds each message's byte range in Cline's JSON document, then the same |
 | `ingest.ts` | derive events + index postings (idempotent, watermark, session-mismatch skip) |
 | `expand.ts` | mask-on-expansion of L0 (bounds-validated) |
 | `pyramid.ts` / `toc.ts` | L1 facts, L2 spine, phase segmentation |

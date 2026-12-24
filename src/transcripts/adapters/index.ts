@@ -10,13 +10,14 @@ import { parseClaudeTranscript } from './claude.js';
 import { parseCodexTranscript } from './codex.js';
 import { parseGeminiTranscript } from './gemini.js';
 import { parseAntigravityTranscript } from './antigravity.js';
+import { parseClineTranscript } from './cline.js';
 import type { ParseResult } from './jsonl.js';
 
 export type { NormalizedEvent, ParseResult } from './jsonl.js';
-export { parseClaudeTranscript, parseCodexTranscript, parseGeminiTranscript, parseAntigravityTranscript };
+export { parseClaudeTranscript, parseCodexTranscript, parseGeminiTranscript, parseAntigravityTranscript, parseClineTranscript };
 
 /** Host CLIs Veto can capture transcripts from. */
-export const TRANSCRIPT_SOURCES = ['claude', 'codex', 'gemini', 'antigravity'] as const;
+export const TRANSCRIPT_SOURCES = ['claude', 'codex', 'gemini', 'antigravity', 'cline'] as const;
 export type TranscriptSource = (typeof TRANSCRIPT_SOURCES)[number];
 
 export function isTranscriptSource(s: string): s is TranscriptSource {
@@ -29,6 +30,7 @@ export const FORMAT_HINTS: Record<TranscriptSource, string> = {
   codex: 'codex-rollout-jsonl',
   gemini: 'gemini-chat-jsonl',
   antigravity: 'antigravity-transcript-jsonl',
+  cline: 'cline-messages-json',
 };
 
 export function formatHint(source: string): string {
@@ -40,6 +42,7 @@ const PARSERS: Record<TranscriptSource, (buf: Buffer) => ParseResult> = {
   codex: parseCodexTranscript,
   gemini: parseGeminiTranscript,
   antigravity: parseAntigravityTranscript,
+  cline: parseClineTranscript,
 };
 
 /** Parse an L0 buffer with the parser that owns `source`. */

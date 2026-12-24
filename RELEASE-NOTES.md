@@ -1,4 +1,32 @@
-﻿# Veto 3.11.0 — release candidate
+# Veto 3.12.0 — release candidate
+
+Cline support, for its CLI, VS Code extension and JetBrains plugin.
+
+- `veto init` registers Veto in `~/.cline/data/settings/cline_mcp_settings.json`,
+  the file all three share, and writes a short rule and the fallback skill to
+  Cline's folders. `veto doctor` checks the registration.
+- Saves, resumes and handoffs made in Cline are recorded as `cline`; they were
+  recorded as `claude`.
+- With transcript capture on, Cline chats are archived and searchable.
+- `veto init` no longer discards your own settings (`env`, `timeout`,
+  `autoApprove` …) on an existing entry in any app it sets up through a JSON file.
+- `veto_memory_search` finds notes stored before Veto knew the project; they
+  disappeared from search once a session was saved or restored.
+- `veto api` contract v1 gains `additional_transcript_sources`; nothing is
+  removed or renamed.
+
+What was checked: Cline's published chat format and its source at 9989d14
+(2026-12-16); registration with the real Cline CLI 3.0.77 on Windows; and live
+chats in the VS Code extension 4.1.30 on Windows: status, save, archive, search
+and restoring the session in a new chat. Not checked: a live chat in the CLI or
+the JetBrains plugin, and any Cline version that keeps its MCP settings inside
+VS Code's own storage, which Veto does not detect.
+
+Trial 3 is unaffected: no lessons code or selector changed.
+
+---
+
+# Veto 3.11.0
 
 Trial 3 connects lexical-alias-v1 to prospective shadow collection. Veto
 3.10.0 only provided a preview; it could not start Trial 3.

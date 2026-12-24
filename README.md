@@ -1,6 +1,6 @@
 # veto
 
-Release candidate: [3.11.0 — separately consented Trial 3](RELEASE-NOTES.md).
+Release candidate: [3.12.0 — Cline support](RELEASE-NOTES.md).
 
 [![npm version](https://img.shields.io/npm/v/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
 [![npm downloads](https://img.shields.io/npm/dt/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
@@ -8,7 +8,7 @@ Release candidate: [3.11.0 — separately consented Trial 3](RELEASE-NOTES.md).
 
 > **93 agentic tools. 49 specialists. Every major AI CLI. Self-learning. Zero extra cost on subscriptions.**
 
-An MCP server that runs locally on your machine, plugs into Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Cursor, Windsurf, Zed, and JetBrains using your existing subscriptions — giving every AI a council of specialist agents, local LLM support, SDD agents, playwright automation, persistent cross-platform memory, a self-learning router that re-tunes its tier thresholds automatically every 20 recorded task outcomes (reviews record outcomes for you; configurable via `auto_apply_learning`), CI/CD gates, workspace discovery, and bidirectional IDE communication.
+An MCP server that runs locally on your machine, plugs into Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Cline, Cursor, Windsurf, Zed, and JetBrains using your existing subscriptions — giving every AI a council of specialist agents, local LLM support, SDD agents, playwright automation, persistent cross-platform memory, a self-learning router that re-tunes its tier thresholds automatically every 20 recorded task outcomes (reviews record outcomes for you; configurable via `auto_apply_learning`), CI/CD gates, workspace discovery, and bidirectional IDE communication.
 
 > **Billing note:** "Zero cost" applies to subscription plans (Claude Max, Gemini Advanced, etc.). If you are on API/pay-per-token billing, LLM reasoning done for Veto agents (via the agentic loop or MCP Sampling) counts toward your token usage like any other turn. `veto init` detects API key environment variables and warns you automatically.
 
@@ -295,13 +295,22 @@ veto doctor
 
 Every ✓ says what it rests on. **Registration** is what the app's own `mcp list` reports (or the file the app reads, when its CLI is not on PATH). The **launch test** runs the exact configured command and completes the MCP handshake, which catches npx failing to reach the registry and a server that exits on start. **Last started** comes from the server itself: each time an app starts Veto, it records which app, which Node, and whether SQLite loaded in that app's runtime (`~/.veto/host-starts.json`). That is the only check that sees a GUI app launching Veto with a different Node than your terminal. `veto doctor` exits with status 1 when it finds an issue, so scripts can rely on it.
 
-**When an AI's app did not load Veto,** Veto's `veto` skill (written by `veto init` into Claude Code, Codex and Antigravity/Gemini skill folders) tells it to say so and use `veto continue` / `veto sessions` / `veto doctor` instead of reading Veto's database by hand.
+**When an AI's app did not load Veto,** Veto's `veto` skill (written by `veto init` into Claude Code, Codex, Antigravity/Gemini and Cline skill folders) tells it to say so and use `veto continue` / `veto sessions` / `veto doctor` instead of reading Veto's database by hand.
 
 Versions of `veto init` before this release wrote Veto's guide over `~/.gemini/GEMINI.md` (Gemini's own memory file) and into `~/.codex/AGENTS.override.md`, which Codex reads *instead of* your `~/.codex/AGENTS.md`. Current versions never write either file. `veto doctor` reports any copy left behind, and `veto doctor --fix` (or `veto init`) renames a copy to `*.veto-backup` — only when the file is exactly a guide Veto shipped. A file with anything else in it, such as memories Gemini saved below the guide, is reported and never touched. What an old init overwrote cannot be recovered.
 
+### Cline
+
+Open Cline once so its folder exists, run `npx @jigyasudham/veto@latest init`, then restart Cline (in VS Code, "Developer: Reload Window"). One entry in `~/.cline/data/settings/cline_mcp_settings.json` covers the CLI, the VS Code extension and the JetBrains plugin.
+
+- **Running `init` again keeps your settings.** It updates how Veto is launched and leaves `timeout`, `autoApprove`, `env` and `disabled` as you set them. `cline mcp add` replaces the whole entry, so prefer `init`.
+- **Guidance:** Cline does not show its model the instructions an MCP server sends, so `init` also writes a short rule to `~/.cline/rules/veto.md`. Edit it and Veto leaves it alone from then on.
+- **Context:** the 93 tool schemas take about 20K tokens. To list 9 and reach the rest through search, add `"env": { "VETO_COMPACT": "1" }` to the entry.
+- **Older Cline versions** that keep their settings inside VS Code's own storage are not detected. Update Cline first.
+
 ### For editor extensions: `veto api`
 
-An extension that shows Veto's state reads it through `veto api`, not by opening Veto's databases. Every response is one JSON envelope on stdout (`contract`, `command`, `backend_version`, `state`, and `message` / `next_action` whenever `state` is not `ok`). Its shape is versioned apart from Veto. Within contract 1, fields are only added, so ignore fields you do not know.
+An extension that shows Veto's state reads it through `veto api`, not by opening Veto's databases. Every response is one JSON envelope on stdout (`contract`, `command`, `backend_version`, `state`, and `message` / `next_action` whenever `state` is not `ok`). Its shape is versioned apart from Veto. Within contract 1, fields are only added, so ignore fields you do not know. `transcript_sources` in `version` is fixed at the first four apps; ones added later, such as Cline, are in `additional_transcript_sources`.
 
 | Command | Request | Returns |
 |---|---|---|
@@ -494,6 +503,7 @@ Platform switching is manual — Veto surfaces which platform has budget remaini
 | Gemini CLI | ✅ MCP support |
 | Antigravity CLI | ✅ MCP support |
 | Codex CLI | ✅ MCP support |
+| Cline (CLI, VS Code, JetBrains) | ✅ MCP support |
 | Cursor | ✅ MCP support |
 | Windsurf | ✅ MCP support |
 | Zed | ✅ MCP support (`context_servers`) |
@@ -526,20 +536,22 @@ veto transcripts disable         # Stop capturing (existing archives are kept)
 
 Retention runs on every save, whether capture is on or off. An archive's age is the time since its chat last grew, so a chat you are still using is never deleted. If a new value would delete archives, `veto transcripts retention` says how many and changes nothing until you add `--yes`.
 
-### Works in Claude Code, Codex CLI, Gemini CLI and Antigravity CLI
+### Works in Claude Code, Codex CLI, Gemini CLI, Antigravity CLI and Cline
 
-All four are captured and recalled through the same pipeline, each with its own
+All five are captured and recalled through the same pipeline, each with its own
 format adapter, and **Veto works out which one it is running in by itself** — the
 MCP handshake names the host, so nothing depends on the AI reporting it correctly.
 Veto finds each host's session files on disk at save time (Claude Code's statusline,
 when installed, also reports its session live). A project folder matches however a
 host spells it — Gemini records `d:\veto` for the folder a save calls `D:\Veto`.
 Antigravity's conversations are matched to a project through Antigravity's own
-conversation index, which Veto opens read-only.
+conversation index, which Veto opens read-only, and Cline's through the manifest it
+keeps beside each chat.
 `veto transcripts sources` shows exactly what it can see for each, and when a save
 archives nothing, its response says why.
 
-Each adapter was written against real transcripts rather than docs, which is how
+The first four adapters were written against real transcripts rather than docs (Cline's
+follows the file format Cline publishes), which is how
 two format traps got handled: Codex records every message on two parallel
 streams, and Gemini's chat log appends a fresh copy of a message each time it
 grows. Both would otherwise put several copies of the same message into the
@@ -676,6 +688,15 @@ Sharing stays on, and you are not asked again. Those versions started a trial au
 ---
 
 ## Release Notes
+
+### 3.12.0
+- **New: Cline support**, for its CLI, VS Code extension and JetBrains plugin. `veto init` registers Veto in the one settings file all three share, `veto doctor` checks it, and `veto_platform_setup` gives the steps. See [Cline](#cline).
+- **Sessions saved in Cline are labelled `cline`.** Veto did not recognise the names Cline gives itself, so a save there was recorded as `claude`. Resuming, handing off and `veto continue --as cline` know it too.
+- **With transcript capture on, Cline chats are archived and searchable** like the others, if you save from Cline. The consent you gave covers whichever AI app you save from, so there is no new question.
+- **Bug fix: `veto init` discarded your own settings on an existing entry.** For apps set up through a JSON file (Cursor, Windsurf, Zed, and Gemini CLI or Antigravity in some cases), running it again replaced the whole Veto entry, losing any `env`, `timeout` or approvals you had added. It now changes only how Veto is launched. If you switched Veto off in an app, `init` says so instead of switching it back on.
+- **Bug fix: `veto_memory_search` missed notes saved without a project.** A note stored before Veto knew which project you were in disappeared from search once a session was saved or restored. Such notes are now included, with `project_dir` null; notes from other projects stay hidden.
+- **`veto api`:** `version` gains `additional_transcript_sources`, and `recall search` accepts `"source": "cline"`. Contract v1 is otherwise unchanged.
+- **The Claude Desktop bundle's version** was still 3.9.0 in 3.10.0 and 3.11.0. A test now keeps every version number in step.
 
 ### 3.9.1
 - **Bug fix: archived chats were never deleted after 180 days.** The text you agreed to when turning on transcript capture said archives older than 180 days were pruned automatically, and that you could change or turn this off. Nothing deleted them, there was no command to change the window, and setting it to `0` was silently changed back to 180. Every save now deletes archives last captured more than `retention_days` ago, including archives kept after capture was turned off, and says how many in its response. `veto transcripts retention <days>|off` changes the window. When a new value would delete archives, it says how many (and how many the notes trial kept for scoring) and asks for `--yes`. `veto transcripts status` shows how old the oldest archive is. Veto only deletes files it wrote itself, and skips a pass if an archive is dated in the future, which means the clock cannot be trusted. Capture first shipped in v3.0.0 in August 2026, so at the default no archive is old enough to be deleted before February 2027.
@@ -863,7 +884,7 @@ Every handler module is importable in isolation, so behaviour is covered by `tes
 - **Runtime:** Node.js 22.13+ or 23.4+ (built-in `node:sqlite` — no native compilation). It exists from 22.5 but only behind `--experimental-sqlite`, so 22.13 is the real floor.
 - **Dependencies:** `@modelcontextprotocol/sdk` only — one package, zero native addons
 - **Memory:** Local SQLite — zero config, works offline, portable via JSON export
-- **Platforms:** Claude Code · Gemini CLI · Antigravity CLI · Codex CLI · Cursor · Windsurf · Zed
+- **Platforms:** Claude Code · Gemini CLI · Antigravity CLI · Codex CLI · Cline · Cursor · Windsurf · Zed
 
 ---
 

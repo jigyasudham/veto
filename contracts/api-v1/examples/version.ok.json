@@ -24,6 +24,9 @@
       "gemini",
       "antigravity"
     ],
+    "additional_transcript_sources": [
+      "cline"
+    ],
     "node_version": "v24.0.0",
     "sqlite_ok": true,
     "cli_path": "/usr/local/lib/node_modules/@jigyasudham/veto/dist/cli.js"

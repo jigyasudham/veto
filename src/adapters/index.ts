@@ -345,6 +345,17 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
         'ChatGPT web app does NOT support MCP — Codex CLI is the only OpenAI option.',
       ],
     },
+    cline: {
+      configPath: '~/.cline/data/settings/cline_mcp_settings.json',
+      configKey:  'mcpServers',
+      installCmd: 'npx @jigyasudham/veto@latest init',
+      notes: [
+        'The Cline CLI, VS Code extension and JetBrains plugin share this one file, so a single entry covers all three.',
+        'On Windows use npx.cmd as the command. `veto init` writes the right one for your system.',
+        '`cline mcp add` replaces an existing veto entry, dropping its timeout and autoApprove; `veto init` keeps them.',
+        'All 93 tool schemas take about 20K tokens of context. To advertise 9 instead, add "env": { "VETO_COMPACT": "1" } to the entry.',
+      ],
+    },
   };
 
   const cfg = configs[platform as Platform] ?? configs['claude'];
@@ -363,6 +374,14 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
     `2. Verify registration: agy mcp list  (veto should show as enabled)`,
     `3. Fully restart Antigravity`,
     `4. Verify: call veto_status; \`veto doctor\` shows whether Antigravity has actually started Veto`,
+  ];
+
+  const clineSteps = [
+    `1. Open Cline at least once, then run: npx @jigyasudham/veto@latest init`,
+    `   It adds Veto to ~/.cline/data/settings/cline_mcp_settings.json and keeps your other servers.`,
+    `   By hand: in Cline, MCP Servers > Configure > Configure MCP Servers, and add the entry above.`,
+    `2. Fully restart Cline (in VS Code, run "Developer: Reload Window")`,
+    `3. Verify: call veto_status; \`veto doctor\` shows whether Cline has actually started Veto`,
   ];
 
   const codexSteps = [
@@ -391,8 +410,8 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
 
   return {
     platform,
-    mcp_config: platform === 'codex' ? codexMcpConfig : { [cfg.configKey]: { veto: mcpEntry } },
-    setup_steps: platform === 'claude' ? claudeSteps : platform === 'antigravity' ? antigravitySteps : platform === 'codex' ? codexSteps : genericSteps,
+    mcp_config: platform === 'codex' ? codexMcpConfig : { [cfg.configKey]: { veto: platform === 'cline' ? { ...mcpEntry, timeout: 60 } : mcpEntry } },
+    setup_steps: platform === 'claude' ? claudeSteps : platform === 'antigravity' ? antigravitySteps : platform === 'codex' ? codexSteps : platform === 'cline' ? clineSteps : genericSteps,
     rate_limit_signals: ['rate limit', 'too many requests', '429', 'quota exceeded', 'resource exhausted'],
     continue_command: 'veto_continue',
     notes: cfg.notes,

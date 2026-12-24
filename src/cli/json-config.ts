@@ -97,9 +97,29 @@ export type MergeResult =
  * or missing files start from `{}`. Files with comments or invalid JSON are not
  * touched: the caller gets a snippet to paste instead.
  */
-export function mergeServerEntry(path: string, key: JsonKey, entry: Record<string, unknown>): MergeResult {
+/**
+ * The entry to store: how to launch Veto, plus whatever else the user has set on
+ * it (timeout, autoApprove, env, disabled …). Rewriting the whole entry used to
+ * discard those on every `veto init`.
+ */
+function mergedEntry(current: unknown, entry: Record<string, unknown>, defaults: Record<string, unknown>): Record<string, unknown> {
+  if (!current || typeof current !== 'object' || Array.isArray(current)) return { ...entry, ...defaults };
+  const old = current as Record<string, unknown>;
+  // `cline mcp add` nests the launch command under `transport`, and Cline reads
+  // that in preference to a flat one, so it has to be updated where it is.
+  const transport = old.transport;
+  if (transport && typeof transport === 'object' && !Array.isArray(transport)) {
+    const t = transport as Record<string, unknown>;
+    return { ...old, transport: t.type === 'stdio' ? { ...t, ...entry } : { type: 'stdio', ...entry } };
+  }
+  // A remote server or Zed's nested command is a different shape; mixing the two would break it.
+  if ('url' in old || (old.command && typeof old.command === 'object')) return { ...entry, ...defaults };
+  return { ...old, ...entry };
+}
+
+export function mergeServerEntry(path: string, key: JsonKey, entry: Record<string, unknown>, defaults: Record<string, unknown> = {}): MergeResult {
   const read = readJsonConfig(path);
-  const snippet = JSON.stringify({ [key]: { veto: entry } }, null, 2);
+  const snippet = JSON.stringify({ [key]: { veto: { ...entry, ...defaults } } }, null, 2);
   if (read.state === 'invalid') return { result: 'manual', reason: `not valid JSON (${read.error})`, snippet };
   if (read.state === 'ok' && read.hasComments) return { result: 'manual', reason: 'it contains comments or trailing commas, which rewriting would delete', snippet };
 
@@ -107,9 +127,10 @@ export function mergeServerEntry(path: string, key: JsonKey, entry: Record<strin
   const servers = data[key] && typeof data[key] === 'object' && !Array.isArray(data[key])
     ? { ...(data[key] as Record<string, unknown>) }
     : {};
-  if (JSON.stringify(servers.veto) === JSON.stringify(entry)) return { result: 'unchanged', backup: null };
+  const next = mergedEntry(servers.veto, entry, defaults);
+  if (JSON.stringify(servers.veto) === JSON.stringify(next)) return { result: 'unchanged', backup: null };
   const existed = read.state === 'ok';
-  servers.veto = entry;
+  servers.veto = next;
   data[key] = servers;
 
   mkdirSync(dirname(path), { recursive: true });

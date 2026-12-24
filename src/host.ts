@@ -45,7 +45,13 @@ const MARKERS: Array<[string, HostPlatform]> = [
  * model inside it that declared "gemini" pointed transcript capture at Gemini
  * CLI's files — another app's chat. Capture now reads Antigravity's own.
  */
-export type HostApp = HostPlatform | 'antigravity';
+export type HostApp = HostPlatform | 'antigravity' | 'cline';
+
+/**
+ * Cline calls itself "Cline" from the VS Code extension and "@cline/core" from
+ * its CLI. Roo Code began as "Roo-Cline", so a name with "roo" is not Cline.
+ */
+export const CLINE_CLIENT = /^(?!.*roo).*\bcline\b/i;
 
 const APP_MARKERS: Array<[string, HostApp]> = [
   ['antigravity', 'antigravity'],
@@ -55,6 +61,7 @@ const APP_MARKERS: Array<[string, HostApp]> = [
 /** The app, by name. Antigravity markers are checked first: it is Gemini-powered but is not Gemini CLI. */
 export function classifyHostApp(name: string | null | undefined): HostApp | null {
   if (!name) return null;
+  if (CLINE_CLIENT.test(name)) return 'cline';
   const n = name.toLowerCase();
   for (const [marker, app] of APP_MARKERS) if (n.includes(marker)) return app;
   return classifyHost(name);

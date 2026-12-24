@@ -80,6 +80,7 @@ export type VetoConfig = {
     gemini: number;
     codex: number;
     antigravity: number;
+    cline: number;
   };
   billing_mode: 'subscription' | 'api';
   // When true (default), the router auto-applies learned tier thresholds every
@@ -108,6 +109,7 @@ export const DEFAULT_BUDGETS: VetoConfig['dailyTokenBudget'] = {
   gemini: 1_000_000,
   codex:   200_000,
   antigravity: 1_000_000,
+  cline: 1_000_000,
 };
 
 export const DEFAULT_TRANSCRIPTS: TranscriptsConfig = {
@@ -190,6 +192,7 @@ export function getConfig(): VetoConfig {
         gemini:  raw.dailyTokenBudget?.gemini  ?? DEFAULT_BUDGETS.gemini,
         codex:   raw.dailyTokenBudget?.codex   ?? DEFAULT_BUDGETS.codex,
         antigravity: raw.dailyTokenBudget?.antigravity ?? DEFAULT_BUDGETS.antigravity,
+        cline: raw.dailyTokenBudget?.cline ?? DEFAULT_BUDGETS.cline,
       },
       billing_mode: raw.billing_mode === 'api' ? 'api' : 'subscription',
       auto_apply_learning: raw.auto_apply_learning !== false, // default true
