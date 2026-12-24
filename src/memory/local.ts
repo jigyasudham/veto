@@ -724,6 +724,8 @@ export type SearchKnowledgeOptions = {
   type?: KnowledgeType;
   tags?: string[];
   project_dir?: string;
+  /** With project_dir: also match entries that name no project. */
+  include_unscoped?: boolean;
   limit?: number;
 };
 
@@ -744,7 +746,8 @@ export function searchKnowledge(opts: SearchKnowledgeOptions): KnowledgeRow[] {
   }
   if (opts.project_dir) {
     // Case-folded on Windows: hosts spell one folder differently (d:\veto, d:\Veto).
-    conditions.push(`${projectKeySql('project_dir')} = ?`);
+    const inProject = `${projectKeySql('project_dir')} = ?`;
+    conditions.push(opts.include_unscoped ? `(${inProject} OR project_dir IS NULL)` : inProject);
     params.push(projectKey(opts.project_dir));
   }
 

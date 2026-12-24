@@ -546,7 +546,7 @@ export const TOOL_DEFINITIONS = [
           description: 'Filter by entry type.',
           enum: ['solution', 'pattern', 'context', 'error', 'reference', 'decision'],
         },
-        project_dir: { type: 'string', description: 'Filter to a specific project directory.' },
+        project_dir: { type: 'string', description: 'Filter to a specific project directory. Entries stored without a project are included, with project_dir null.' },
         limit: { type: 'number', description: 'Max results to return (default 10, max 50).' },
       },
       required: [],
