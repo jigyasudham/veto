@@ -45,6 +45,9 @@ export const CONTEXT_WINDOWS: Record<string, number> = {
   codex: 128_000,
   // Antigravity runs Gemini models by default; a model id, when given, refines this.
   antigravity: 1_000_000,
+  // Cline runs whichever model the user picked; assume the smallest common window
+  // unless a model id says otherwise, so the context warning comes early, not late.
+  cline: 200_000,
 };
 
 // Per-model context windows — resolved at call time when model is provided.

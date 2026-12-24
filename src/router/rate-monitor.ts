@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../memory/local.js';
 import { getConfig } from '../memory/config.js';
 
-export type Platform = 'claude' | 'gemini' | 'codex' | 'antigravity';
+export type Platform = 'claude' | 'gemini' | 'codex' | 'antigravity' | 'cline';
 
 export type RateLimitEntry = {
   platform: Platform;
@@ -22,6 +22,7 @@ export type RateStatus = {
   gemini: RateLimitEntry;
   codex: RateLimitEntry;
   antigravity: RateLimitEntry;
+  cline: RateLimitEntry;
   updated_at: string;
   budget_source: string;
 };
@@ -108,6 +109,7 @@ export function getRateStatus(): RateStatus {
     gemini: buildEntry('gemini'),
     codex: buildEntry('codex'),
     antigravity: buildEntry('antigravity'),
+    cline: buildEntry('cline'),
     updated_at: new Date().toISOString(),
     budget_source: 'Budgets are local planning estimates (set in ~/.veto/config.json), not provider quotas. Token counts come from the host AI\'s self-reports.',
   };

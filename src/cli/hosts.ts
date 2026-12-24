@@ -23,8 +23,9 @@
 import { existsSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { homedir } from 'node:os';
+import { clineDataDir, clineDir, clineMcpSettingsPath } from '../cline-paths.js';
 
-export type HostId = 'claude' | 'codex' | 'antigravity' | 'gemini' | 'cursor' | 'windsurf' | 'zed';
+export type HostId = 'claude' | 'codex' | 'antigravity' | 'gemini' | 'cline' | 'cursor' | 'windsurf' | 'zed';
 
 export type JsonKey = 'mcpServers' | 'servers' | 'context_servers';
 
@@ -45,7 +46,11 @@ export type HostSpec = {
     list: string[];
   };
   /** The config file the host reads, used when its CLI is unavailable (and for reporting). */
-  config?: { path: string; key: JsonKey; format: 'json' | 'jsonc' | 'toml' };
+  config?: {
+    path: string; key: JsonKey; format: 'json' | 'jsonc' | 'toml';
+    /** Settings a new entry starts with. Never applied to an entry that already exists. */
+    defaults?: Record<string, unknown>;
+  };
   /** Files Veto once wrote that this host no longer reads. Reported, never trusted. */
   legacyConfigs?: string[];
   /** Where Veto's fallback skill goes, for hosts that list skills to the model. */
@@ -116,6 +121,24 @@ export function hostSpecs(home: string = homedir(), platform: NodeJS.Platform = 
       ownDirs: [],
       config: { path: join(home, '.gemini', 'settings.json'), key: 'mcpServers', format: 'json' },
       skillDirs: [join(home, '.gemini', 'skills')],
+    },
+    {
+      id: 'cline',
+      name: 'Cline',
+      binaries: ['cline'],
+      // data/, not ~/.cline itself: skill installers create ~/.cline/skills on
+      // machines that never had Cline.
+      ownDirs: [clineDataDir(home, env)],
+      // No `cli` on purpose. Cline has `cline mcp add`, but it replaces the whole
+      // entry: run over an existing one it dropped the user's timeout and
+      // autoApprove (seen with 3.0.77, 2026-12-24). The CLI, the VS Code extension
+      // and the JetBrains plugin all read this one file, so Veto merges into it.
+      //
+      // timeout is in seconds. Cline's CLI otherwise allows a server 10 s to
+      // start, which npx can exceed the first time it fetches a new release; 60 is
+      // already Cline's limit for a tool call, so nothing else changes.
+      config: { path: clineMcpSettingsPath(home, env), key: 'mcpServers', format: 'json', defaults: { timeout: 60 } },
+      skillDirs: [join(clineDir(home, env), 'skills')],
     },
     {
       id: 'cursor',

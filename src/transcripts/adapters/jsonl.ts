@@ -138,29 +138,39 @@ function emit(
   });
 }
 
+/** One JSON record's bytes within L0; `end` is exclusive. */
+export type RawRange = { start: number; end: number; lineIndex: number };
+
+/** Each non-blank line of a JSONL buffer. A blank line still counts toward lineIndex. */
+function* jsonlRanges(buf: Buffer): Generator<RawRange> {
+  let lineIndex = 0;
+  let pos = 0;
+  while (pos < buf.length) {
+    let nl = buf.indexOf(0x0a, pos);
+    if (nl === -1) nl = buf.length;
+    const range = { start: pos, end: nl, lineIndex: lineIndex++ }; // excludes the newline
+    pos = nl + 1;
+    if (range.end > range.start) yield range;
+  }
+}
+
 /**
  * Walk an L0 JSONL buffer, delegating each parsed line to `mapLine`.
  * Byte-addressed, order-preserving and drift-safe; never throws on bad input.
  */
 export function walkJsonl(buf: Buffer, mapLine: LineMapper): ParseResult {
+  return walkRanges(buf, jsonlRanges(buf), mapLine);
+}
+
+/** The same walk over records found some other way (Cline keeps one JSON document, not lines). */
+export function walkRanges(buf: Buffer, ranges: Iterable<RawRange>, mapLine: LineMapper): ParseResult {
   const events: NormalizedEvent[] = [];
   const sessionIds = new Set<string>();
   let secretsRedacted = 0;
   let seq = 0;
-  let lineIndex = 0;
-  let pos = 0;
-  const len = buf.length;
 
-  while (pos < len) {
-    let nl = buf.indexOf(0x0a, pos);
-    if (nl === -1) nl = len;
-    const start = pos;
-    const end = nl;           // exclusive; excludes the newline
+  for (const { start, end, lineIndex: li } of ranges) {
     const rawLength = end - start;
-    pos = nl + 1;
-    const li = lineIndex++;
-    if (rawLength === 0) continue; // blank line
-
     const emitted: NormalizedEvent[] = [];
     if (rawLength > MAX_LINE_BYTES) {
       emit(emitted, { ...EMPTY_BASE, sourceType: '(oversized)' }, [{ kind: 'unknown', text: '' }], li, start, rawLength);

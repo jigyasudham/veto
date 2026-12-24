@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-16T09:00:09.000Z",
+  "agent": "lead",
+  "sessionId": "1765875600000_abcde",
+  "origin": {
+    "source": "cli",
+    "mode": "user",
+    "sessionId": "1765875600000_abcde"
+  },
+  "messages": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "<mode_notice>You are now in act mode.</mode_notice><user_input mode=\"act\">Why does the parser drop the café ☕ row? See \"a]b}\\\\\"</user_input>"
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "ts": 1765875601000,
+      "modelInfo": {
+        "id": "claude-sonnet-4-6",
+        "provider": "anthropic"
+      },
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "I should read the parser first."
+        },
+        {
+          "type": "text",
+          "text": "Reading the parser."
+        },
+        {
+          "type": "tool_use",
+          "id": "t1",
+          "name": "read_files",
+          "input": {
+            "path": "src/parser.ts"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "t1",
+          "content": [
+            {
+              "query": "src/parser.ts",
+              "result": "export const parse = () => 1;",
+              "success": true
+            }
+          ],
+          "is_error": false
+        }
+      ]
+    },
+    {
+      "id": "m4",
+      "role": "assistant",
+      "ts": 1765875602000,
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "t2",
+          "name": "run_commands",
+          "input": {
+            "commands": [
+              "npm test"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "m5",
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "t2",
+          "content": "2 failed",
+          "is_error": true
+        },
+        {
+          "type": "image",
+          "data": "aGVsbG8=",
+          "mediaType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "m6",
+      "role": "user",
+      "metadata": {
+        "kind": "compaction_summary"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Summary of earlier turns."
+        }
+      ]
+    },
+    {
+      "id": "m7",
+      "role": "assistant",
+      "ts": 1765875609000,
+      "metrics": {
+        "inputTokens": 21,
+        "outputTokens": 8,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "cost": 0
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "The row is dropped because the regex is ASCII only."
+        }
+      ]
+    },
+    {
+      "id": "m8",
+      "role": "brand-new-role",
+      "content": []
+    }
+  ],
+  "system_prompt": "You are Cline. SYSTEM-PROMPT-MARKER"
+}

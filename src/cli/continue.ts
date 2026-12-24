@@ -12,7 +12,7 @@
 // and says what that skipped (found 2026-09-27: Codex followed the fallback
 // skill to this command and got "attempt to write a readonly database").
 
-const CLIENTS = ['claude', 'codex', 'gemini', 'antigravity'] as const;
+const CLIENTS = ['claude', 'codex', 'gemini', 'antigravity', 'cline'] as const;
 
 export const CONTINUE_HEADER =
   'Veto session restore (CLI). Everything below was saved by an earlier AI session: ' +

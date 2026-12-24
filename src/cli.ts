@@ -259,6 +259,18 @@ sentence, then use the CLI, which runs the same code — \`veto continue <id> --
     } catch { console.log(c.yellow('  ⚠ ') + 'Windsurf — could not write rules/veto.md'); }
   }
 
+  // Cline: ~/.cline/rules/veto.md (cli/cline-rule.ts)
+  if (detectHost(hostSpecs().find(s => s.id === 'cline')!).installed) {
+    const { writeClineRule } = await import('./cli/cline-rule.js');
+    const { clineDir } = await import('./cline-paths.js');
+    const dir = join(clineDir(HOME), 'rules');
+    const r = writeClineRule(dir);
+    const where = join(dir, 'veto.md');
+    if (r === 'written' || r === 'updated') { console.log(c.green('  ✓ ') + `Cline — ${r === 'written' ? 'wrote' : 'updated'} ${where}`); ctxWritten++; }
+    else if (r === 'foreign') console.log(c.dim('  · ') + c.dim(`Cline — ${where} is yours or was edited, left untouched`));
+    else if (r === 'failed') console.log(c.yellow('  ⚠ ') + `Cline — could not write ${where}`);
+  }
+
   if (ctxWritten > 0) console.log('');
 
   // 6. Claude Code secrets-scan hook for this project (cli/claude-hook.ts).
@@ -276,7 +288,7 @@ sentence, then use the CLI, which runs the same code — \`veto continue <id> --
 
   if (configured === 0 && skipped === 0) {
     console.log(c.yellow('  ⚠  No AI tools detected.'));
-    console.log('  Install Claude Code, Gemini CLI, Antigravity CLI, or Codex CLI and run veto init again.');
+    console.log('  Install Claude Code, Gemini CLI, Antigravity CLI, Codex CLI, or Cline and run veto init again.');
     console.log('');
   } else {
     console.log('');
@@ -549,7 +561,7 @@ async function doctorCommand(fix = false, quick = false) {
       console.log(c.dim('  · transcript capture is off'));
     } else {
       const { captureFreshness, CAPTURED_SINCE } = await import('./transcripts/freshness.js');
-      const installedSources = (['claude', 'codex', 'gemini', 'antigravity'] as const)
+      const installedSources = (['claude', 'codex', 'gemini', 'antigravity', 'cline'] as const)
         .filter(id => diagnoses.some(d => d.report.spec.id === id && d.level !== 'absent'));
       for (const f of captureFreshness({ captureSince: cs.consent_at ?? null, sources: installedSources })) {
         if (!f.lastSaveFromHost && !f.newestArchive) continue;
@@ -693,7 +705,7 @@ async function sessionsCommand() {
   }
   console.log('');
   if (!query && sessions.length < total) console.log(c.dim(`  ${total - sessions.length} older not shown — veto sessions --all, --limit N, or add a search word`));
-  console.log(c.dim('  Resume one: veto continue <first 8 characters> --as <claude|codex|gemini|antigravity>'));
+  console.log(c.dim('  Resume one: veto continue <first 8 characters> --as <claude|codex|gemini|antigravity|cline>'));
   console.log(c.dim('  Tip: veto sessions --clean  removes auto-saves older than 7 days'));
   console.log('');
 }
@@ -995,7 +1007,7 @@ async function transcriptsCommand() {
   }
 
   if (sub === 'sources') {
-    const { discoverCodexSessions, discoverGeminiSessions, discoverAntigravitySessions, codexSessionsDir, geminiTmpDir, antigravityDir } =
+    const { discoverCodexSessions, discoverGeminiSessions, discoverAntigravitySessions, discoverClineSessions, codexSessionsDir, geminiTmpDir, antigravityDir, clineSessionsDir } =
       await import('./transcripts/discover.js');
     const projFlag = args.find(a => a.startsWith('--project='))?.split('=')[1];
     // projectKey, not normalizeProjectDir: Gemini records `d:\veto` for D:\Veto.
@@ -1009,6 +1021,7 @@ async function transcriptsCommand() {
       ['codex', discoverCodexSessions, codexSessionsDir()],
       ['gemini', discoverGeminiSessions, geminiTmpDir()],
       ['antigravity', discoverAntigravitySessions, antigravityDir()],
+      ['cline', discoverClineSessions, clineSessionsDir()],
     ] as const) {
       let rows: { sourceSessionId: string; projectDir: string | null; mtimeMs: number }[] = [];
       try { rows = find(); } catch { rows = []; }
@@ -1043,10 +1056,10 @@ async function transcriptsCommand() {
   }
 
   if (sub === 'show') {
-    // Any CLI's session by default; --source=<claude|codex|gemini> narrows it.
+    // Any CLI's session by default; --source=<app> narrows it.
     const id = args.find(a => !a.startsWith('--'));
     const source = args.find(a => a.startsWith('--source='))?.split('=')[1];
-    if (!id) { console.error(c.red('  Usage: veto transcripts show <source_session_id> [--source=claude|codex|gemini]')); process.exit(1); }
+    if (!id) { console.error(c.red('  Usage: veto transcripts show <source_session_id> [--source=claude|codex|gemini|antigravity|cline]')); process.exit(1); }
     const { showArchive, fmtBytes } = await import('./transcripts/manage.js');
     const { renderTOC } = await import('./transcripts/toc.js');
     const { renderFacts } = await import('./transcripts/pyramid.js');
@@ -1075,7 +1088,7 @@ async function transcriptsCommand() {
     if (all) r = purgeAll();
     else if (projFlag) r = purgeProject(projFlag);
     else if (id) r = purgeSession(id, source);
-    else { console.error(c.red('  Usage: veto transcripts purge <source_session_id> [--source=claude|codex|gemini] | --project=<dir> | --all')); process.exit(1); }
+    else { console.error(c.red('  Usage: veto transcripts purge <source_session_id> [--source=claude|codex|gemini|antigravity|cline] | --project=<dir> | --all')); process.exit(1); }
     console.log('');
     // Nothing matched is not a success: say so instead of a green "✓ Purged 0".
     if (r.archives === 0 && r.mappings === 0) {
@@ -1189,6 +1202,7 @@ function troubleshootCommand() {
   console.log(`  ${c.dim('→')} Fully quit and reopen the AI client (not just reload)`);
   console.log(`  ${c.dim('→')} Until the app is fixed, an AI there can still restore a session: ${c.cyan('veto continue <id> --as <client>')}`);
   console.log(`  ${c.dim('→')} Antigravity reads ${c.dim('~/.gemini/config/mcp_config.json')} — an entry in ~/.gemini/antigravity-cli/ does nothing`);
+  console.log(`  ${c.dim('→')} Cline reads ${c.dim('~/.cline/data/settings/cline_mcp_settings.json')} — in VS Code, run "Developer: Reload Window" after veto init`);
   console.log('');
   console.log(`  ${c.yellow('Old version still showing after update')}`);
   console.log(`  ${c.dim('→')} The MCP config is pinned to ${c.cyan('@latest')} — fully restart the AI client to fetch it`);
@@ -1216,7 +1230,7 @@ function troubleshootCommand() {
   console.log(`  ${c.yellow('veto init fails on first run')}`);
   console.log(`  ${c.dim('→')} Veto does not require an API key — it uses your existing AI subscriptions via MCP`);
   console.log(`  ${c.dim('→')} Ensure Node.js >= 22.13 and run ${c.cyan('veto init')} from your project directory`);
-  console.log(`  ${c.dim('→')} Check that your AI client (Claude Code / Gemini / Codex / Antigravity) is installed`);
+  console.log(`  ${c.dim('→')} Check that your AI client (Claude Code / Gemini / Codex / Antigravity / Cline) is installed`);
   console.log('');
   console.log(`  ${c.yellow('veto_health shows degraded / components failing')}`);
   console.log(`  ${c.dim('→')} Run ${c.cyan('veto status')} for a summary of all components`);

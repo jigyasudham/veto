@@ -16,6 +16,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
+import { CLINE_CLIENT } from './host.js';
 
 export type HostStart = {
   client: string;
@@ -108,6 +109,7 @@ export function startsForHost(hostId: string, starts: HostStart[]): HostStart[] 
     codex: /codex/i,
     antigravity: /antigravity|jetski|cascade|\bagy\b/i,
     gemini: /gemini/i,
+    cline: CLINE_CLIENT,
     cursor: /cursor/i,
     windsurf: /windsurf|codeium/i,
     zed: /\bzed\b/i,

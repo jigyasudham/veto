@@ -25,7 +25,8 @@
         "claude",
         "codex",
         "gemini",
-        "antigravity"
+        "antigravity",
+        "cline"
       ]
     },
     "db": {

@@ -13,7 +13,7 @@
 import { getDb } from '../memory/local.js';
 import { readHostStarts, startsForHost, type HostStart } from '../host-starts.js';
 import { listArchives } from './manage.js';
-import { discoverAntigravitySessions, discoverCodexSessions, discoverGeminiSessions } from './discover.js';
+import { discoverAntigravitySessions, discoverClineSessions, discoverCodexSessions, discoverGeminiSessions } from './discover.js';
 import { TRANSCRIPT_SOURCES, type TranscriptSource } from './adapters/index.js';
 
 export type SourceFreshness = {
@@ -36,7 +36,7 @@ const GRACE_MS = 2 * 60 * 60 * 1000;
  * read as a stall — Antigravity's did, from every 3.7.1 install, the moment
  * 3.8.0 could capture it.
  */
-export const CAPTURED_SINCE: Partial<Record<TranscriptSource, string>> = { antigravity: '3.8.0' };
+export const CAPTURED_SINCE: Partial<Record<TranscriptSource, string>> = { antigravity: '3.8.0', cline: '3.12.0' };
 
 function atLeast(version: string, min: string): boolean {
   const a = version.split('.').map(n => parseInt(n, 10) || 0);
@@ -81,7 +81,8 @@ export function captureFreshness(options: { discover?: boolean; captureSince?: s
     if (options.discover !== false && source !== 'claude') {
       try {
         // The discover* functions only read; discoverSessions would also record mappings.
-        const find = source === 'codex' ? discoverCodexSessions : source === 'gemini' ? discoverGeminiSessions : discoverAntigravitySessions;
+        const find = source === 'codex' ? discoverCodexSessions : source === 'gemini' ? discoverGeminiSessions
+          : source === 'cline' ? discoverClineSessions : discoverAntigravitySessions;
         const found = find(50);
         const t = Math.max(0, ...found.map(f => f.mtimeMs));
         newestOnDisk = t > 0 ? new Date(t).toISOString() : null;

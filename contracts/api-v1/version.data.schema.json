@@ -38,6 +38,12 @@
         ]
       }
     },
+    "additional_transcript_sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "node_version": {
       "type": "string"
     },

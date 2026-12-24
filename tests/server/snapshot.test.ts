@@ -19,7 +19,7 @@ describe('veto_snapshot', () => {
     expect(b.council).toBeNull();
     expect(b.routerTop).toEqual([]);
     expect(Array.isArray(b.rate)).toBe(true);
-    expect(b.rate.map((r: any) => r.platform)).toEqual(['claude', 'gemini', 'codex', 'antigravity']);
+    expect(b.rate.map((r: any) => r.platform)).toEqual(['claude', 'gemini', 'codex', 'antigravity', 'cline']);
     expect(b.memoryCount).toBe(0);
     expect(b.health.status).toBe('healthy');
   });

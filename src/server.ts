@@ -55,7 +55,7 @@ const TOOL_USAGE_DIRECTIVE =
   '`veto_session_save`).\n\n' +
   // Past chats only help if they are reached for; on the author's machine an AI
   // did so in 1 of 36 resumes. Tools now attach them, and this covers the rest.
-  'PAST SESSIONS — Veto archives the chats of this project from Claude Code, Codex and Gemini. ' +
+  'PAST SESSIONS — Veto archives the chats of this project from Claude Code, Codex, Gemini, Antigravity and Cline. ' +
   'Before redoing or re-deciding something an earlier session may have handled (a decision, an ' +
   'error seen before, a file changed before, "what did we do about X"), call ' +
   '`veto_session_replay { "query": "..." }` and read what happened — whichever AI it happened in. ' +

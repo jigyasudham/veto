@@ -60,6 +60,7 @@ export const observabilityHandlers: HandlerMap = {
           gemini: typeof b.gemini === 'number' ? b.gemini : current.gemini,
           codex:  typeof b.codex  === 'number' ? b.codex  : current.codex,
           antigravity: typeof b.antigravity === 'number' ? b.antigravity : current.antigravity,
+          cline: typeof b.cline === 'number' ? b.cline : current.cline,
         },
       });
     }
@@ -79,12 +80,14 @@ export const observabilityHandlers: HandlerMap = {
             gemini: rateStatus.gemini.tokens_today,
             codex:  rateStatus.codex.tokens_today,
             antigravity: rateStatus.antigravity.tokens_today,
+            cline: rateStatus.cline.tokens_today,
           },
           budget_used_pct: {
             claude: rateStatus.claude.used_percent,
             gemini: rateStatus.gemini.used_percent,
             codex:  rateStatus.codex.used_percent,
             antigravity: rateStatus.antigravity.used_percent,
+            cline: rateStatus.cline.used_percent,
           },
           operation_budget_log: recentBudgetLog.map(e => ({
             tool: e.tool_name,
@@ -121,9 +124,9 @@ export const observabilityHandlers: HandlerMap = {
       client: client?.name ?? null,
       client_version: client?.version ?? null,
       resolved_platform: resolved,
-      // The app, even when it has no transcript capture support (e.g. antigravity).
+      // The app, which is also what transcript capture goes by.
       app: detectHostApp(server),
-      transcript_capture_supported: resolved !== null,
+      transcript_capture_supported: detectHostApp(server) !== null,
     };
     let db_size_bytes = 0;
     try { db_size_bytes = statSync(getDbPath()).size; } catch { /* db may not exist */ }
@@ -192,7 +195,7 @@ export const observabilityHandlers: HandlerMap = {
       }));
 
     const rs = getRateStatus();
-    const rate = (['claude', 'gemini', 'codex', 'antigravity'] as const).map(platform => ({
+    const rate = (['claude', 'gemini', 'codex', 'antigravity', 'cline'] as const).map(platform => ({
       platform,
       tokens_today: rs[platform].tokens_today,
       used_percent: rs[platform].used_percent,

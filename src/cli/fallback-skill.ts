@@ -38,7 +38,7 @@ If the user asks for a \`veto_*\` action and you have no \`veto_*\` tool:
    disk for Veto's source. That produces wrong, unscoped results and can corrupt
    the user's saved state.
 3. Use the Veto CLI instead. It runs the same code as the tools:
-   - \`veto_continue <id>\`  →  \`veto continue <id> --as <claude|codex|gemini|antigravity>\`
+   - \`veto_continue <id>\`  →  \`veto continue <id> --as <claude|codex|gemini|antigravity|cline>\`
      (the first 8 characters of the id are enough)
    - list saved sessions  →  \`veto sessions --all\` (or \`--limit 50\`, or add a search word)
    - why the tools are missing  →  \`veto doctor\`

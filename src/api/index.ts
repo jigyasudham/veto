@@ -16,7 +16,7 @@
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import {
-  API_CONTRACT, TRANSCRIPT_SOURCES_V1, diagnosticsRequestSchema, recallExpandRequestSchema,
+  ADDED_TRANSCRIPT_SOURCES, API_CONTRACT, TRANSCRIPT_SOURCES_V1, diagnosticsRequestSchema, recallExpandRequestSchema,
   recallSearchRequestSchema, snapshotRequestSchema, type Envelope,
 } from './contract.js';
 import { envelope, maskHome, type ApiContext } from './common.js';
@@ -116,6 +116,7 @@ export async function handleApi(argv: string[], options: { version: string; stdi
             commands: [...API_COMMANDS],
             request_via: ['stdin', 'flags'],
             transcript_sources: [...TRANSCRIPT_SOURCES_V1],
+            additional_transcript_sources: [...ADDED_TRANSCRIPT_SOURCES],
             node_version: process.version,
             sqlite_ok: sqliteAvailable(),
             cli_path: fileURLToPath(new URL('../cli.js', import.meta.url)),
