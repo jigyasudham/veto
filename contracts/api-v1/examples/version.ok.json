@@ -25,7 +25,8 @@
       "antigravity"
     ],
     "additional_transcript_sources": [
-      "cline"
+      "cline",
+      "xevyocode"
     ],
     "node_version": "v24.0.0",
     "sqlite_ok": true,

@@ -45,7 +45,7 @@ const MARKERS: Array<[string, HostPlatform]> = [
  * model inside it that declared "gemini" pointed transcript capture at Gemini
  * CLI's files — another app's chat. Capture now reads Antigravity's own.
  */
-export type HostApp = HostPlatform | 'antigravity' | 'cline';
+export type HostApp = HostPlatform | 'antigravity' | 'cline' | 'xevyocode';
 
 /**
  * Cline calls itself "Cline" from the VS Code extension and "@cline/core" from
@@ -56,6 +56,7 @@ export const CLINE_CLIENT = /^(?!.*roo).*\bcline\b/i;
 const APP_MARKERS: Array<[string, HostApp]> = [
   ['antigravity', 'antigravity'],
   ['jetski', 'antigravity'],
+  ['xevyo', 'xevyocode'],
 ];
 
 /** The app, by name. Antigravity markers are checked first: it is Gemini-powered but is not Gemini CLI. */
@@ -70,7 +71,40 @@ export function classifyHostApp(name: string | null | undefined): HostApp | null
 /** The hosting app, or null when it cannot be told. */
 export function detectHostApp(server?: { getClientVersion?: () => unknown }): HostApp | null {
   detectHostPlatform(server); // populates the cached identity
-  return classifyHostApp(observed?.name) ?? classifyHostApp(observed?.title);
+  const named = classifyHostApp(observed?.name) ?? classifyHostApp(observed?.title);
+  if (named) return named;
+  const declared = configuredClient();
+  return declared && (HOST_APPS as readonly string[]).includes(declared) ? declared as HostApp : null;
+}
+
+const HOST_APPS = ['claude', 'codex', 'gemini', 'antigravity', 'cline', 'xevyocode'] as const satisfies readonly HostApp[];
+
+/** An app's name as a label: lower case, no spaces, short. Null when nothing usable is left. */
+export function clientSlug(name: string | null | undefined): string | null {
+  return (name ?? '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40).replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '') || null;
+}
+
+/**
+ * The name Veto's own entry in an app's config carries, as VETO_CLIENT.
+ *
+ * `veto init` and `veto connect` write it for apps whose handshake does not say
+ * who they are: xevyocode, a fork, still introduces itself as "opencode", and
+ * Veto has no marker for an app it has never heard of. A name the handshake does
+ * settle wins, so an entry copied from one app's config into Claude Code's
+ * cannot mislabel Claude.
+ */
+export function configuredClient(env: NodeJS.ProcessEnv = process.env): string | null {
+  return clientSlug(env.VETO_CLIENT);
+}
+
+/**
+ * What to call the app hosting Veto, including apps Veto has no special support
+ * for. Null when neither the handshake nor the config names one Veto can rely on.
+ */
+export function hostLabel(server?: { getClientVersion?: () => unknown }): string | null {
+  const app = detectHostApp(server);
+  if (app) return app;
+  return configuredClient() ?? (/^opencode\b/i.test(observed?.name ?? '') ? 'opencode' : null);
 }
 
 let observed: HostClient | null = null;

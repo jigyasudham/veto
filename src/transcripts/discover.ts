@@ -1,10 +1,11 @@
 // Session discovery for CLIs without a statusline mapping (v3.2; Claude added
 // as a fallback in 3.3.x, for installs that never enabled the Veto statusline;
-// Antigravity CLI added in 3.8.0; Cline in 3.12.0).
+// Antigravity CLI added in 3.8.0; Cline in 3.12.0;
+// xevyocode in 3.13.0).
 //
 // Claude Code renders a statusline on every turn and hands Veto both its session
 // id and transcript path, so `mapping.ts` just UPSERTs what it is given. Codex,
-// Gemini, Antigravity and Cline expose no such hook — Veto only runs inside them as an
+// Gemini, Antigravity, Cline and xevyocode expose no such hook — Veto only runs inside them as an
 // MCP server, which never sees the host's own transcript path. So for those the mapping
 // has to be DISCOVERED from disk instead: find the session files, read which
 // project each belongs to, and record the same session_map rows the statusline
@@ -22,6 +23,8 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { clineDataDir } from '../cline-paths.js';
+import { xevyocodeDbPath } from '../xevyocode-paths.js';
+import { listXevyocodeSessions } from './xevyocode-db.js';
 import { recordSessionMapping } from './mapping.js';
 import { claudeProjectsDir, claudeProjectSlug, sameClaudeSlug } from './claude-paths.js';
 import { projectKey } from './project-key.js';
@@ -324,6 +327,14 @@ export function discoverClineSessions(limit = MAX_CANDIDATES): DiscoveredSession
   return out;
 }
 
+/** xevyocode: every chat is in one database, so that is the path recorded for each (see xevyocode-db.ts). */
+export function discoverXevyocodeSessions(limit = MAX_CANDIDATES): DiscoveredSession[] {
+  const path = xevyocodeDbPath();
+  return listXevyocodeSessions(path, limit).map(s => ({
+    source: 'xevyocode' as const, sourceSessionId: s.id, transcriptPath: path, projectDir: s.directory, mtimeMs: s.updatedMs,
+  }));
+}
+
 const CLAUDE_SESSION_FILE_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
 
 /**
@@ -370,7 +381,8 @@ export function discoverSessions(source: TranscriptSource, limit = MAX_CANDIDATE
     else if (source === 'codex') sessions = discoverCodexSessions(limit);
     else if (source === 'gemini') sessions = discoverGeminiSessions(limit);
     else if (source === 'antigravity') sessions = discoverAntigravitySessions(limit);
-    else sessions = discoverClineSessions(limit);
+    else if (source === 'cline') sessions = discoverClineSessions(limit);
+    else sessions = discoverXevyocodeSessions(limit);
   } catch {
     return { scanned: 0, recorded: 0, sessions: [] };
   }

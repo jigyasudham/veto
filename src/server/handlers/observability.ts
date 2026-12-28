@@ -10,7 +10,7 @@ import {
 } from '../../memory/local.js';
 import { getRateStatus } from '../../router/index.js';
 import { getConfig, setConfig } from '../../memory/config.js';
-import { hostClient, detectHostPlatform, detectHostApp } from '../../host.js';
+import { hostClient, detectHostPlatform, detectHostApp, hostLabel } from '../../host.js';
 import { autoSave, serverHealth, VERSION } from '../runtime.js';
 import type { HandlerMap } from '../registry.js';
 
@@ -61,6 +61,7 @@ export const observabilityHandlers: HandlerMap = {
           codex:  typeof b.codex  === 'number' ? b.codex  : current.codex,
           antigravity: typeof b.antigravity === 'number' ? b.antigravity : current.antigravity,
           cline: typeof b.cline === 'number' ? b.cline : current.cline,
+          xevyocode: typeof b.xevyocode === 'number' ? b.xevyocode : current.xevyocode,
         },
       });
     }
@@ -81,6 +82,7 @@ export const observabilityHandlers: HandlerMap = {
             codex:  rateStatus.codex.tokens_today,
             antigravity: rateStatus.antigravity.tokens_today,
             cline: rateStatus.cline.tokens_today,
+            xevyocode: rateStatus.xevyocode.tokens_today,
           },
           budget_used_pct: {
             claude: rateStatus.claude.used_percent,
@@ -88,6 +90,7 @@ export const observabilityHandlers: HandlerMap = {
             codex:  rateStatus.codex.used_percent,
             antigravity: rateStatus.antigravity.used_percent,
             cline: rateStatus.cline.used_percent,
+            xevyocode: rateStatus.xevyocode.used_percent,
           },
           operation_budget_log: recentBudgetLog.map(e => ({
             tool: e.tool_name,
@@ -125,7 +128,7 @@ export const observabilityHandlers: HandlerMap = {
       client_version: client?.version ?? null,
       resolved_platform: resolved,
       // The app, which is also what transcript capture goes by.
-      app: detectHostApp(server),
+      app: hostLabel(server),
       transcript_capture_supported: detectHostApp(server) !== null,
     };
     let db_size_bytes = 0;
@@ -195,7 +198,7 @@ export const observabilityHandlers: HandlerMap = {
       }));
 
     const rs = getRateStatus();
-    const rate = (['claude', 'gemini', 'codex', 'antigravity', 'cline'] as const).map(platform => ({
+    const rate = (['claude', 'gemini', 'codex', 'antigravity', 'cline', 'xevyocode'] as const).map(platform => ({
       platform,
       tokens_today: rs[platform].tokens_today,
       used_percent: rs[platform].used_percent,
