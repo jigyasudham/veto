@@ -44,7 +44,8 @@ const message = (sid: string, type: string, data: object | string) => {
 };
 const tool = (name: string, input: object, state: object) => ({ type: 'tool', id: 'call_1', name, executed: false, state: { input, ...state } });
 const SECRET = 'ghp_' + 'abcdefghijklmnopqrstuvwxyz0123456789';
-const PROJECT = 'D:\\Zoo';
+// Windows only: elsewhere a backslash is an ordinary character in a name.
+const PROJECT = process.platform === 'win32' ? 'D:\\Zoo' : 'D:/Zoo';
 
 session('ses_live', 'D:/Zoo', 50); // it stores forward slashes on Windows
 message('ses_live', 'user', { text: 'Please finish the zebra migration', files: [] });
