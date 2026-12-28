@@ -24,10 +24,18 @@ import { existsSync, statSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { homedir } from 'node:os';
 import { clineDataDir, clineDir, clineMcpSettingsPath } from '../cline-paths.js';
+import { xevyocodeConfigDir, xevyocodeConfigPath, xevyocodeDataDir } from '../xevyocode-paths.js';
 
-export type HostId = 'claude' | 'codex' | 'antigravity' | 'gemini' | 'cline' | 'cursor' | 'windsurf' | 'zed';
+export type BuiltInHostId = 'claude' | 'codex' | 'antigravity' | 'gemini' | 'cline' | 'xevyocode' | 'cursor' | 'windsurf' | 'zed';
+/** A built-in host, or the id of an app added with `veto connect`. */
+export type HostId = BuiltInHostId | (string & {});
 
-export type JsonKey = 'mcpServers' | 'servers' | 'context_servers';
+/**
+ * How an app writes one MCP server:
+ *   standard   { "command": "npx", "args": [ … ], "env": { … } }
+ *   opencode   { "type": "local", "command": ["npx", … ], "environment": { … } }
+ */
+export type EntryStyle = 'standard' | 'opencode';
 
 export type HostSpec = {
   id: HostId;
@@ -47,7 +55,15 @@ export type HostSpec = {
   };
   /** The config file the host reads, used when its CLI is unavailable (and for reporting). */
   config?: {
-    path: string; key: JsonKey; format: 'json' | 'jsonc' | 'toml';
+    path: string;
+    /** Where the servers are: `mcpServers`, `servers`, `context_servers`, or a dotted path such as `mcp.servers`. */
+    key: string;
+    format: 'json' | 'jsonc' | 'toml';
+    style?: EntryStyle;
+    /** VETO_CLIENT for this entry: set where the app's handshake does not say which app it is. */
+    client?: string;
+    /** The app's own command for a file whose comments Veto would delete by rewriting it. */
+    addWithComments?: { bin: string; args: (command: string, args: string[]) => string[] };
     /** Settings a new entry starts with. Never applied to an entry that already exists. */
     defaults?: Record<string, unknown>;
   };
@@ -141,6 +157,28 @@ export function hostSpecs(home: string = homedir(), platform: NodeJS.Platform = 
       skillDirs: [join(clineDir(home, env), 'skills')],
     },
     {
+      id: 'xevyocode',
+      name: 'xevyocode',
+      binaries: ['xevyocode', 'xevyo'],
+      ownDirs: [xevyocodeConfigDir(home, env), xevyocodeDataDir(home, env)],
+      // No `cli`: `xevyocode mcp add` replaces the whole entry, dropping the
+      // user's timeout or `disabled`, and `mcp list` leaves a background server
+      // running, which doctor must not do (both seen with 1.0.3, 2026-12-29).
+      // `mcp add` does keep comments, so it is used for a file that has them.
+      //
+      // startup is in milliseconds. The default is 30 s, which npx can exceed the
+      // first time it fetches a new release.
+      config: {
+        path: xevyocodeConfigPath(home, env), key: 'mcp.servers', format: 'jsonc', style: 'opencode', client: 'xevyocode',
+        defaults: { timeout: { startup: 60_000 } },
+        addWithComments: {
+          bin: 'xevyocode',
+          args: (command, args) => ['mcp', 'add', 'veto', '--global', '--env', 'VETO_CLIENT=xevyocode', '--', command, ...args],
+        },
+      },
+      skillDirs: [join(xevyocodeConfigDir(home, env), 'skills')],
+    },
+    {
       id: 'cursor',
       name: 'Cursor',
       binaries: ['cursor'],
@@ -163,6 +201,16 @@ export function hostSpecs(home: string = homedir(), platform: NodeJS.Platform = 
       config: { path: join(zedDir, 'settings.json'), key: 'context_servers', format: 'jsonc' },
     },
   ];
+}
+
+/** One server entry in the shape this app reads. */
+export function serverEntry(config: Pick<NonNullable<HostSpec['config']>, 'key' | 'style' | 'client'>): Record<string, unknown> {
+  const { command, args } = serverCommand();
+  const env = config.client ? { VETO_CLIENT: config.client } : null;
+  if (config.style === 'opencode') return { type: 'local', command: [command, ...args], ...(env ? { environment: env } : {}) };
+  // VS Code's shape (`servers`, or `mcp.servers` in its settings) names the transport.
+  const typed = config.key === 'servers' || config.key.endsWith('.servers');
+  return { ...(typed ? { type: 'stdio' } : {}), command, args, ...(env ? { env } : {}) };
 }
 
 /**

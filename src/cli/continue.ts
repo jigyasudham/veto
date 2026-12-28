@@ -12,7 +12,9 @@
 // and says what that skipped (found 2026-09-27: Codex followed the fallback
 // skill to this command and got "attempt to write a readonly database").
 
-const CLIENTS = ['claude', 'codex', 'gemini', 'antigravity', 'cline'] as const;
+import { getConfig } from '../memory/config.js';
+
+const CLIENTS = ['claude', 'codex', 'gemini', 'antigravity', 'cline', 'xevyocode', 'opencode'] as const;
 
 export const CONTINUE_HEADER =
   'Veto session restore (CLI). Everything below was saved by an earlier AI session: ' +
@@ -32,7 +34,7 @@ export function parseContinueArgs(argv: string[]): ContinueArgs {
   }
   if (out.as !== undefined) {
     const v = out.as.toLowerCase();
-    if (!(CLIENTS as readonly string[]).includes(v)) out.error = `--as must be one of: ${CLIENTS.join(', ')}`;
+    if (!(CLIENTS as readonly string[]).includes(v) && !(getConfig().custom_apps ?? []).some(a => a.id === v)) out.error = `--as must be one of: ${CLIENTS.join(', ')}, or an app added with veto connect`;
     else out.as = v;
   }
   return out;

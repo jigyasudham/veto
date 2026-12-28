@@ -1,6 +1,9 @@
 // Handoff engine — platform detection, session save+switch, continue restore
 
-import { getRateStatus, trackRequest } from '../router/rate-monitor.js';
+import { buildEntry, getRateStatus, trackRequest } from '../router/rate-monitor.js';
+import { snippets } from '../cli/connect.js';
+import { serverEntry } from '../cli/hosts.js';
+import { clientSlug } from '../host.js';
 import { saveSession, listSessions, restoreSession, resolveSessionId } from '../memory/local.js';
 import type { Platform } from '../router/rate-monitor.js';
 
@@ -30,7 +33,7 @@ export type ContinueResult = {
   restored_at: string;
 };
 
-export type SetupPlatform = Platform | 'windsurf' | 'zed' | 'amazonq' | 'copilot' | 'jetbrains';
+export type SetupPlatform = Platform | 'windsurf' | 'zed' | 'amazonq' | 'copilot' | 'jetbrains' | 'custom';
 
 export type PlatformSetupResult = {
   platform: SetupPlatform;
@@ -58,10 +61,12 @@ export function handoff(options: {
   // Pick the best available target platform
   const to: Platform = options.to_platform ?? selectTarget(from, rateStatus);
 
-  const reason = rateStatus[from].status === 'critical'
-    ? `${from} is at ${rateStatus[from].used_percent}% of daily limit`
-    : rateStatus[from].status === 'warning'
-    ? `${from} is at ${rateStatus[from].used_percent}% — switching proactively`
+  // Not rateStatus[from]: an app added with `veto connect` has no row there.
+  const fromStatus = buildEntry(from);
+  const reason = fromStatus.status === 'critical'
+    ? `${from} is at ${fromStatus.used_percent}% of daily limit`
+    : fromStatus.status === 'warning'
+    ? `${from} is at ${fromStatus.used_percent}% — switching proactively`
     : 'Manual platform switch requested';
 
   const { session_id, saved_at } = saveSession({
@@ -73,7 +78,7 @@ export function handoff(options: {
     project_dir: options.project_dir,
   });
 
-  const instructions = buildInstructions(session_id, from, to, rateStatus);
+  const instructions = buildInstructions(session_id, from, to);
   const one_liner = `Session saved (${session_id.slice(0, 8)}…). On ${to}: call veto_continue`;
 
   return {
@@ -189,7 +194,7 @@ export function continueText(result: ContinueResult, extra: Record<string, unkno
 
 // ─── Platform Setup ───────────────────────────────────────────────────────────
 
-export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string): PlatformSetupResult {
+export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string, appName?: string): PlatformSetupResult {
   const mcpEntry = { command: 'npx', args: ['-y', '--package', '@jigyasudham/veto@latest', 'veto-server'] };
 
   // ── Windsurf ────────────────────────────────────────────────────────────────
@@ -300,6 +305,29 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
     };
   }
 
+  // ── Any other MCP app ───────────────────────────────────────────────────────
+  if (platform === 'custom') {
+    const client = clientSlug(appName) ?? 'my-app';
+    return {
+      platform,
+      mcp_config: Object.fromEntries(snippets(client).map(s => [s.title, s.text])),
+      setup_steps: [
+        `1. Find where the app keeps its MCP servers, then run: npx @jigyasudham/veto@latest connect ${client} --config <that file>`,
+        '   It keeps the other servers in the file, and veto doctor checks the app from then on.',
+        '   Or paste the entry above whose shape matches the app\'s own docs.',
+        '2. Fully restart the app',
+        '3. Verify: call veto_status; `veto doctor` shows whether the app has actually started Veto',
+      ],
+      rate_limit_signals: ['rate limit', 'too many requests', '429', 'quota exceeded'],
+      continue_command: 'veto_continue',
+      notes: [
+        'The app must be able to run MCP servers over stdio. Veto has no HTTP endpoint.',
+        'VETO_CLIENT is the name the app\'s sessions are saved under.',
+        'Transcript capture does not cover custom apps: it needs a reader for each app\'s chat format.',
+      ],
+    };
+  }
+
 // ── Claude / Gemini / Codex / Antigravity (existing platforms) ─────────────
   const configs: Record<Platform, { configPath: string; configKey: string; installCmd: string; notes: string[] }> = {
     claude: {
@@ -356,6 +384,18 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
         'All 93 tool schemas take about 20K tokens of context. To advertise 9 instead, add "env": { "VETO_COMPACT": "1" } to the entry.',
       ],
     },
+    xevyocode: {
+      configPath: '~/.config/xevyocode/xevyocode.json',
+      configKey:  'mcp.servers',
+      installCmd: 'pip install xevyocode',
+      notes: [
+        'xevyocode keeps servers under mcp.servers, with the command as one list.',
+        'VETO_CLIENT in the entry is how Veto recognises xevyocode, so keep it.',
+        '`xevyocode mcp add` replaces an existing veto entry, dropping its timeout; `veto init` keeps it.',
+        'Tools appear to the model as veto_veto_status and so on: xevyocode puts the server name first.',
+        'All 93 tool schemas take about 20K tokens of context. To advertise 9 instead, add "VETO_COMPACT": "1" to the entry\'s environment.',
+      ],
+    },
   };
 
   const cfg = configs[platform as Platform] ?? configs['claude'];
@@ -384,6 +424,14 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
     `3. Verify: call veto_status; \`veto doctor\` shows whether Cline has actually started Veto`,
   ];
 
+  const xevyocodeSteps = [
+    `1. Run: npx @jigyasudham/veto@latest init`,
+    `   It adds Veto to ~/.config/xevyocode/xevyocode.json (or .jsonc) and keeps your other settings.`,
+    `2. Quit xevyocode, then run: xevyocode service restart`,
+    `   Its background server keeps the old settings until it restarts.`,
+    `3. Verify: xevyocode mcp list shows veto as connected; then call veto_status`,
+  ];
+
   const codexSteps = [
     `1. Run: codex mcp add veto -- npx -y --package @jigyasudham/veto@latest veto-server`,
     `   On Windows, use npx.cmd instead of npx (Codex Rust binary requires the .cmd extension).`,
@@ -410,8 +458,10 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
 
   return {
     platform,
-    mcp_config: platform === 'codex' ? codexMcpConfig : { [cfg.configKey]: { veto: platform === 'cline' ? { ...mcpEntry, timeout: 60 } : mcpEntry } },
-    setup_steps: platform === 'claude' ? claudeSteps : platform === 'antigravity' ? antigravitySteps : platform === 'codex' ? codexSteps : platform === 'cline' ? clineSteps : genericSteps,
+    mcp_config: platform === 'codex' ? codexMcpConfig : platform === 'xevyocode' ? {
+      mcp: { servers: { veto: serverEntry({ key: 'mcp.servers', style: 'opencode', client: 'xevyocode' }) } },
+    } : { [cfg.configKey]: { veto: platform === 'cline' ? { ...mcpEntry, timeout: 60 } : mcpEntry } },
+    setup_steps: platform === 'claude' ? claudeSteps : platform === 'antigravity' ? antigravitySteps : platform === 'codex' ? codexSteps : platform === 'cline' ? clineSteps : platform === 'xevyocode' ? xevyocodeSteps : genericSteps,
     rate_limit_signals: ['rate limit', 'too many requests', '429', 'quota exceeded', 'resource exhausted'],
     continue_command: 'veto_continue',
     notes: cfg.notes,
@@ -442,12 +492,12 @@ function buildInstructions(
   sessionId: string,
   from: Platform,
   to: Platform,
-  rateStatus: ReturnType<typeof getRateStatus>
 ): string {
-  const toStatus = rateStatus[to];
+  const fromStatus = buildEntry(from);
+  const toStatus = buildEntry(to);
   const lines: string[] = [
     `── Veto Handoff ──────────────────────────────────────────`,
-    `From:     ${from.padEnd(8)} (${rateStatus[from].used_percent}% used)`,
+    `From:     ${from.padEnd(8)} (${fromStatus.used_percent}% used)`,
     `To:       ${to.padEnd(8)} (${toStatus.used_percent}% used)`,
     `Session:  ${sessionId}`,
     ``,
@@ -463,7 +513,7 @@ function buildInstructions(
     `If ${to} has no veto_* tools (Veto did not load there), the CLI does the same restore:`,
     `  veto continue ${sessionId.slice(0, 8)} --as ${to}`,
     ``,
-    `Rate resets at: ${rateStatus[from].resets_at.slice(0, 16)} UTC`,
+    `Rate resets at: ${fromStatus.resets_at.slice(0, 16)} UTC`,
     `─────────────────────────────────────────────────────────`,
   ];
 

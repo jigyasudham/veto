@@ -11,7 +11,8 @@
 // A host is only reported healthy on what it has shown, and every ✓ says which
 // signal it rests on.
 
-import { hostSpecs, serverCommand, type HostSpec } from './hosts.js';
+import { serverCommand, type HostSpec } from './hosts.js';
+import { allHostSpecs } from './connect.js';
 import { inspectHost, isWorking, type HostReport } from './register.js';
 import { probeServer, type ProbeResult } from './probe.js';
 import { readHostStarts, startsForHost, type HostStart } from '../host-starts.js';
@@ -110,7 +111,7 @@ export function diagnoseHost(report: HostReport, probe: ProbeResult | null, allS
 
 /** Inspect every host, launch each distinct configured command once, and diagnose. */
 export async function diagnoseHosts(options: { probe?: boolean; useCli?: boolean; latestVersion?: string | null; specs?: HostSpec[] } = {}): Promise<HostDiagnosis[]> {
-  const specs = options.specs ?? hostSpecs();
+  const specs = options.specs ?? allHostSpecs();
   // useCli: false reads each app's config file only, instead of running its `mcp list`.
   const reports = specs.map(spec => inspectHost(spec, { useCli: options.useCli }));
   const probes = new Map<string, Promise<ProbeResult>>();

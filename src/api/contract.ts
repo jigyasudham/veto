@@ -41,7 +41,7 @@ const section = <T extends z.ZodRawShape>(shape: T) =>
 /** Frozen: a caller may validate `transcript_sources` against exactly these four. */
 export const TRANSCRIPT_SOURCES_V1 = ['claude', 'codex', 'gemini', 'antigravity'] as const;
 /** Sources added since, reported in their own field so that no such caller breaks. */
-export const ADDED_TRANSCRIPT_SOURCES = ['cline'] as const;
+export const ADDED_TRANSCRIPT_SOURCES = ['cline', 'xevyocode'] as const;
 
 export const envelopeSchema = z.object({
   contract: z.literal(API_CONTRACT),
