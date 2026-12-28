@@ -1,0 +1,80 @@
+name: publish to MCP registry
+
+# Run after release.yml, once npm shows the new version. From CI because the
+# registry accepts GitHub's short-lived OIDC identity for io.github.jigyasudham/*,
+# so there is no token to store and no unsigned publisher binary to run on a laptop.
+#
+# Manual and dry by default, like release.yml: a published version is immutable.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate without publishing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  # Required for `mcp-publisher login github-oidc`.
+  id-token: write
+
+concurrency:
+  group: publish-mcp
+
+jobs:
+  publish:
+    name: publish to MCP registry
+    # Only main: a branch must not be able to publish under this name.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Pinned on purpose. Change it deliberately, never to `latest`.
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      # The signature proves the registry's own release workflow built this file.
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o "$archive" "$base/$archive"
+          curl -fsSL -o "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+
+      # The registry points people at npm, so the npm version has to exist first.
+      # npm can take about 15 minutes to show a release; if this fails, run again.
+      - name: Assert npm has this version
+        run: |
+          set -euo pipefail
+          V=$(jq -r .version package.json)
+          [ "$(jq -r .version server.json)" = "$V" ] || { echo "::error::server.json and package.json versions differ"; exit 1; }
+          curl -fsS -o /dev/null "https://registry.npmjs.org/@jigyasudham%2fveto/$V" \
+            || { echo "::error::npm does not show @jigyasudham/veto@$V yet"; exit 1; }
+          echo "npm has $V."
+
+      - name: Validate server.json
+        run: '"$RUNNER_TEMP/mcp-publisher" validate'
+
+      # Login last: the registry token is short-lived.
+      - name: Publish
+        if: ${{ inputs.dry_run == false }}
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish
+
+      - name: Dry run notice
+        if: ${{ inputs.dry_run == true }}
+        run: echo "Dry run — every check passed, nothing published. Re-run with dry_run=false to publish."
