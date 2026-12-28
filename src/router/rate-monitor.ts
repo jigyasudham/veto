@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../memory/local.js';
 import { getConfig } from '../memory/config.js';
 
-export type Platform = 'claude' | 'gemini' | 'codex' | 'antigravity' | 'cline';
+const OTHER_APP_BUDGET = 1_000_000;
+
+export type Platform = 'claude' | 'gemini' | 'codex' | 'antigravity' | 'cline' | 'xevyocode';
 
 export type RateLimitEntry = {
   platform: Platform;
@@ -23,6 +25,7 @@ export type RateStatus = {
   codex: RateLimitEntry;
   antigravity: RateLimitEntry;
   cline: RateLimitEntry;
+  xevyocode: RateLimitEntry;
   updated_at: string;
   budget_source: string;
 };
@@ -84,9 +87,10 @@ function getRow(platform: Platform): { request_count: number; token_count: numbe
     ?? { request_count: 0, token_count: 0 };
 }
 
-function buildEntry(platform: Platform): RateLimitEntry {
+/** Also answers for an app added with `veto connect`, which has no budget of its own. */
+export function buildEntry(platform: Platform): RateLimitEntry {
   const { request_count, token_count } = getRow(platform);
-  const daily_token_budget = getConfig().dailyTokenBudget[platform];
+  const daily_token_budget = getConfig().dailyTokenBudget[platform] ?? OTHER_APP_BUDGET;
   const used_percent = Math.min(100, Math.round((token_count / daily_token_budget) * 100));
   let status: 'normal' | 'warning' | 'critical';
   if (used_percent >= 90) status = 'critical';
@@ -110,6 +114,7 @@ export function getRateStatus(): RateStatus {
     codex: buildEntry('codex'),
     antigravity: buildEntry('antigravity'),
     cline: buildEntry('cline'),
+    xevyocode: buildEntry('xevyocode'),
     updated_at: new Date().toISOString(),
     budget_source: 'Budgets are local planning estimates (set in ~/.veto/config.json), not provider quotas. Token counts come from the host AI\'s self-reports.',
   };

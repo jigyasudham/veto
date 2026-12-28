@@ -16,12 +16,13 @@ import type { SetupPlatform } from '../../adapters/index.js';
 import { discoverProject } from '../../discover.js';
 import { buildRepoMap } from '../../repo-map/index.js';
 import { VERSION, autoSave, maybeAutoSave } from '../runtime.js';
+import { hostLabel } from '../../host.js';
 import type { HandlerMap } from '../registry.js';
 
 export const coreHandlers: HandlerMap = {
-  veto_status: async ({ args }) => {
+  veto_status: async ({ args, server }) => {
     const statusTokenCount = typeof args?.token_count === 'number' ? args.token_count : null;
-    const statusPlatform = args?.platform ? String(args.platform) : 'claude';
+    const statusPlatform = args?.platform ? String(args.platform) : (hostLabel(server) ?? 'claude');
     const statusModel = args?.model ? String(args.model) : undefined;
     if (statusTokenCount !== null && statusTokenCount > 0) {
       trackTokens(statusPlatform as Platform, statusTokenCount);
@@ -117,7 +118,7 @@ export const coreHandlers: HandlerMap = {
     if (!platform || !vetoServerPath) {
       return { content: [{ type: 'text', text: JSON.stringify({ success: false, message: 'platform and veto_server_path are required.' }) }], isError: true };
     }
-    const setup = getPlatformSetup(platform, vetoServerPath);
+    const setup = getPlatformSetup(platform, vetoServerPath, args?.app_name ? String(args.app_name) : undefined);
     return { content: [{ type: 'text', text: JSON.stringify(setup, null, 2) }] };
   },
 

@@ -29,6 +29,8 @@ export type HostStart = {
   first_seen: string;
   last_seen: string;
   starts: number;
+  /** The name in Veto's own config entry (VETO_CLIENT), for apps the client name does not identify. */
+  label?: string;
   /** When this client first started the Veto version it runs now. Absent in ledgers written before 3.8.0. */
   version_since?: string;
 };
@@ -59,7 +61,7 @@ export function readHostStarts(path: string | null = hostStartsPath()): HostStar
 }
 
 export function recordHostStart(
-  input: { client: string; client_version?: string | null; platform?: string | null; veto_version: string; sqlite_ok: boolean },
+  input: { client: string; label?: string | null; client_version?: string | null; platform?: string | null; veto_version: string; sqlite_ok: boolean },
   options: { path?: string | null; now?: Date } = {},
 ): void {
   try {
@@ -74,9 +76,12 @@ export function recordHostStart(
     } catch { /* first write, or a damaged file: start over */ }
 
     const key = input.client.slice(0, 120);
-    const prev = ledger.clients[key];
-    ledger.clients[key] = {
+    // Two apps can share a client name (xevyocode and OpenCode both say "opencode").
+    const id = input.label ? `${key} (${input.label})` : key;
+    const prev = ledger.clients[id];
+    ledger.clients[id] = {
       client: key,
+      ...(input.label ? { label: input.label } : {}),
       client_version: input.client_version ?? null,
       platform: input.platform ?? null,
       veto_version: input.veto_version,
@@ -90,7 +95,7 @@ export function recordHostStart(
     };
     // Bounded: keep the most recently seen clients.
     const entries = Object.values(ledger.clients).sort((a, b) => b.last_seen.localeCompare(a.last_seen)).slice(0, MAX_CLIENTS);
-    ledger.clients = Object.fromEntries(entries.map(e => [e.client, e]));
+    ledger.clients = Object.fromEntries(entries.map(e => [e.label ? `${e.client} (${e.label})` : e.client, e]));
 
     mkdirSync(dirname(path), { recursive: true });
     const tmp = `${path}.${process.pid}.tmp`;
@@ -113,9 +118,11 @@ export function startsForHost(hostId: string, starts: HostStart[]): HostStart[] 
     cursor: /cursor/i,
     windsurf: /windsurf|codeium/i,
     zed: /\bzed\b/i,
+    xevyocode: /xevyo/i,
   };
   const re = markers[hostId];
-  if (!re) return [];
+  // Apps added with `veto connect` have no marker, only their label.
+  if (!re) return starts.filter(s => s.label === hostId);
   // Antigravity is Gemini-powered; a client that names Antigravity is not Gemini CLI.
-  return starts.filter(s => re.test(s.client) && !(hostId === 'gemini' && markers.antigravity.test(s.client)));
+  return starts.filter(s => (re.test(s.client) || s.label === hostId) && !(hostId === 'gemini' && markers.antigravity.test(s.client)));
 }

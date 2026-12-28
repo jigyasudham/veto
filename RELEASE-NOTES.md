@@ -1,4 +1,27 @@
-# Veto 3.12.0 — release candidate
+# Veto 3.13.0 — release candidate
+
+xevyocode support, and `veto connect` for any other app that runs MCP servers.
+
+- `veto init` registers Veto in xevyocode's config and writes the fallback skill;
+  `veto doctor` checks it. Saves, resumes and handoffs are recorded as
+  `xevyocode`. With transcript capture on, its chats are archived and searchable.
+- `veto connect` shows the entry to paste into any MCP app, or writes it into the
+  config file you name. `veto init` and `veto doctor` then cover that app.
+- Apps Veto does not know are labelled with their own name instead of `claude`.
+- `veto init` recognises a correct entry in a config file that has comments.
+- `veto api` contract v1: `xevyocode` joins `additional_transcript_sources`.
+
+What was checked, on Windows: the real xevyocode 1.0.3 (registration, the npx
+entry, tool calls, save, archive and search from a second chat) with a scripted
+stand-in for the model, and `veto connect` with the real OpenCode 1.19.6
+(connects). Not checked: a chat with Xevyo's hosted models, xevyocode on macOS or
+Linux, and chat capture for stock OpenCode, which Veto does not offer.
+
+Trial 3 is unaffected: no lessons code or selector changed.
+
+---
+
+# Veto 3.12.0
 
 Cline support, for its CLI, VS Code extension and JetBrains plugin.
 
