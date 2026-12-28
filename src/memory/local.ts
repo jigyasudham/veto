@@ -48,6 +48,8 @@ export const CONTEXT_WINDOWS: Record<string, number> = {
   // Cline runs whichever model the user picked; assume the smallest common window
   // unless a model id says otherwise, so the context warning comes early, not late.
   cline: 200_000,
+  // What xevyocode's own config declares for each of its models.
+  xevyocode: 262_144,
 };
 
 // Per-model context windows — resolved at call time when model is provided.

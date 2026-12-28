@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { detectHost, entryDisabled, parseMcpList, serverCommand, type HostSpec, type Installed, type ListedState } from './hosts.js';
+import { detectHost, entryDisabled, parseMcpList, serverCommand, serverEntry, type HostSpec, type Installed, type ListedState } from './hosts.js';
 import { mergeServerEntry, readJsonConfig, vetoEntry, type ConfigRead } from './json-config.js';
 
 function winQuote(a: string): string {
@@ -63,17 +63,20 @@ export function registerHost(spec: HostSpec, installed: Installed, runner: typeo
   }
 
   if (spec.config?.format === 'toml') {
-    const res = writeVetoTomlEntry(spec.config.path, command, args);
+    const res = writeVetoTomlEntry(spec.config.path, command, args, spec.config.client);
     if (res === 'skipped') return { status: 'manual', detail: `could not write ${spec.config.path}`, instructions: [manualCommand(spec) ?? ''] };
     return { status: res === 'exists' ? 'already' : 'registered', via: 'file', detail: spec.config.path };
   }
 
   if (spec.config) {
-    const entry: Record<string, unknown> = spec.config.key === 'servers'
-      ? { type: 'stdio', command, args }
-      : { command, args };
-    const res = mergeServerEntry(spec.config.path, spec.config.key, entry, spec.config.defaults);
+    const res = mergeServerEntry(spec.config.path, spec.config.key, serverEntry(spec.config), spec.config.defaults);
     if (res.result === 'manual') {
+      // The app's own command replaces an entry whole, so only when there is none to lose.
+      const add = spec.config.addWithComments;
+      if (add && res.comments && installed.via === 'path' && !vetoEntry(readJsonConfig(spec.config.path), spec.config.key)) {
+        runner(add.bin, add.args(command, args), 30_000);
+        if (vetoEntry(readJsonConfig(spec.config.path), spec.config.key)) return { status: 'registered', via: 'cli', detail: `${add.bin} mcp add` };
+      }
       return { status: 'manual', detail: `${spec.config.path} was left untouched: ${res.reason}`, instructions: [`Add this to ${spec.config.path}:`, res.snippet] };
     }
     // The user's own settings on the entry are kept, "off" included, so do not
@@ -89,7 +92,7 @@ export function registerHost(spec: HostSpec, installed: Installed, runner: typeo
 }
 
 /** Append a [mcp_servers.veto] table to Codex's config.toml when its CLI is unavailable. */
-export function writeVetoTomlEntry(path: string, command: string, args: string[]): 'created' | 'exists' | 'skipped' {
+export function writeVetoTomlEntry(path: string, command: string, args: string[], client?: string): 'created' | 'exists' | 'skipped' {
   try {
     let existing = '';
     if (existsSync(path)) {
@@ -97,7 +100,7 @@ export function writeVetoTomlEntry(path: string, command: string, args: string[]
       if (/^\s*\[mcp_servers\.veto\]\s*$/m.test(existing)) return 'exists';
     }
     const q = (s: string) => `'${s.replace(/'/g, "''")}'`;
-    const entry = `\n[mcp_servers.veto]\ncommand = ${q(command)}\nargs = [${args.map(q).join(', ')}]\n`;
+    const entry = `\n[mcp_servers.veto]\ncommand = ${q(command)}\nargs = [${args.map(q).join(', ')}]\n${client ? `env = { VETO_CLIENT = ${q(client)} }\n` : ''}`;
     writeFileSync(path, existing + entry, 'utf8');
     return 'created';
   } catch {
@@ -144,6 +147,8 @@ function entryFromJson(entry: unknown): { command: string; args: string[] } | nu
   const e = entry as Record<string, unknown>;
   // Cline's CLI nests it: { transport: { type, command, args } }
   if (e.transport && typeof e.transport === 'object') return entryFromJson(e.transport);
+  // OpenCode's: { command: [command, ...args] }
+  if (Array.isArray(e.command)) return e.command.length > 0 ? { command: String(e.command[0]), args: e.command.slice(1).map(String) } : null;
   // Zed's older shape nests it: { command: { path, args } }
   if (e.command && typeof e.command === 'object') {
     const c = e.command as Record<string, unknown>;

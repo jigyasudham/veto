@@ -81,6 +81,7 @@ export type VetoConfig = {
     codex: number;
     antigravity: number;
     cline: number;
+    xevyocode: number;
   };
   billing_mode: 'subscription' | 'api';
   // When true (default), the router auto-applies learned tier thresholds every
@@ -92,7 +93,17 @@ export type VetoConfig = {
   compact_tools: boolean;
   transcripts: TranscriptsConfig;
   lessons: LessonsConfig;
+  /** Apps the user added with `veto connect`; init and doctor cover them like the built-in ones. */
+  custom_apps?: CustomApp[];
 };
+
+export type CustomApp = { id: string; name: string; path: string; key: string; style: 'standard' | 'opencode'; format: 'json' | 'toml' };
+
+function normalizeCustomApps(raw: unknown): CustomApp[] {
+  return (Array.isArray(raw) ? raw : []).filter((a): a is CustomApp => !!a && typeof a === 'object'
+    && ['id', 'name', 'path', 'key'].every(k => typeof (a as Record<string, unknown>)[k] === 'string' && (a as Record<string, unknown>)[k] !== '')
+    && ['standard', 'opencode'].includes((a as CustomApp).style) && ['json', 'toml'].includes((a as CustomApp).format));
+}
 
 // VETO_CONFIG_PATH overrides the config location (tests isolate here, mirroring
 // VETO_TEST_DB). Read per-call so the override applies even after this module
@@ -110,6 +121,7 @@ export const DEFAULT_BUDGETS: VetoConfig['dailyTokenBudget'] = {
   codex:   200_000,
   antigravity: 1_000_000,
   cline: 1_000_000,
+  xevyocode: 1_000_000,
 };
 
 export const DEFAULT_TRANSCRIPTS: TranscriptsConfig = {
@@ -193,12 +205,14 @@ export function getConfig(): VetoConfig {
         codex:   raw.dailyTokenBudget?.codex   ?? DEFAULT_BUDGETS.codex,
         antigravity: raw.dailyTokenBudget?.antigravity ?? DEFAULT_BUDGETS.antigravity,
         cline: raw.dailyTokenBudget?.cline ?? DEFAULT_BUDGETS.cline,
+        xevyocode: raw.dailyTokenBudget?.xevyocode ?? DEFAULT_BUDGETS.xevyocode,
       },
       billing_mode: raw.billing_mode === 'api' ? 'api' : 'subscription',
       auto_apply_learning: raw.auto_apply_learning !== false, // default true
       compact_tools: raw.compact_tools === true, // default false
       transcripts: normalizeTranscripts(raw.transcripts),
       lessons: normalizeLessons(raw.lessons),
+      ...(raw.custom_apps ? { custom_apps: normalizeCustomApps(raw.custom_apps) } : {}),
     };
   } catch {
     return {

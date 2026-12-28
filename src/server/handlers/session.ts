@@ -14,7 +14,7 @@ import type { Platform } from '../../router/index.js';
 import { handoff, continueSession, continueText } from '../../adapters/index.js';
 import { autoSummarizeSession } from '../../council/session-summarizer.js';
 import { autoSave, getActiveProjectDir, setActiveProjectDir } from '../runtime.js';
-import { detectHostApp } from '../../host.js';
+import { clientSlug, detectHostApp, hostClient, hostLabel } from '../../host.js';
 import type { HandlerMap } from '../registry.js';
 
 /**
@@ -47,9 +47,11 @@ export const sessionHandlers: HandlerMap = {
     // session claude, and veto_continue then said "restored from claude".
     const hostApp = detectHostApp(server);
     const declaredPlatform = args?.platform ? String(args.platform) : undefined;
-    const savePlatform = hostApp ?? declaredPlatform ?? 'claude';
-    const platformNote = hostApp && declaredPlatform && declaredPlatform.toLowerCase() !== hostApp
-      ? `platform: "${declaredPlatform}" was declared, but this save came through ${hostApp}; recorded ${hostApp}`
+    // An app Veto has no special support for is still named, not called "claude".
+    const label = hostLabel(server);
+    const savePlatform = label ?? declaredPlatform ?? clientSlug(hostClient()?.name) ?? 'claude';
+    const platformNote = label && declaredPlatform && declaredPlatform.toLowerCase() !== label
+      ? `platform: "${declaredPlatform}" was declared, but this save came through ${label}; recorded ${label}`
       : undefined;
     const shouldAutoSummarize = args?.auto_summarize === true;
 
@@ -138,7 +140,8 @@ export const sessionHandlers: HandlerMap = {
         // The app, not the capture platform: Antigravity is Gemini-powered, and
         // falling back to a declared "gemini" there would archive a Gemini CLI
         // chat, which is another app's conversation.
-        platform: captureSourceFor(hostApp, declaredPlatform),
+        // The same goes for a known app whose chats Veto cannot read.
+        platform: label && !hostApp ? null : captureSourceFor(hostApp, declaredPlatform),
       });
     } catch { /* transcript capture is best-effort; never breaks save */ }
 
@@ -205,7 +208,7 @@ export const sessionHandlers: HandlerMap = {
 
   veto_session_restore: async ({ args, server }) => {
     const session_id = String(args?.session_id ?? '');
-    const resuming_as = detectHostApp(server) ?? (args?.resuming_as ? String(args.resuming_as) : undefined);
+    const resuming_as = hostLabel(server) ?? (args?.resuming_as ? String(args.resuming_as) : undefined);
     const result = restoreSession(session_id, resuming_as);
 
     if (!result.found) {
@@ -304,7 +307,7 @@ export const sessionHandlers: HandlerMap = {
     if (!summary || !context) {
       return { content: [{ type: 'text', text: JSON.stringify({ success: false, message: 'summary and context are required.' }) }], isError: true };
     }
-    const handoffPlatform = detectHostApp(server) ?? (args?.from_platform ? String(args.from_platform) : 'claude');
+    const handoffPlatform = hostLabel(server) ?? (args?.from_platform ? String(args.from_platform) : 'claude');
     const handoffTaskState = args?.task_state ? String(args.task_state) : undefined;
     const handoffProjectDir = args?.project_dir ? String(args.project_dir) : undefined;
     const result = handoff({
@@ -329,7 +332,7 @@ export const sessionHandlers: HandlerMap = {
   },
 
   veto_continue: async ({ args, server }) => {
-    const resuming_as = detectHostApp(server) ?? (args?.resuming_as ? String(args.resuming_as) : undefined);
+    const resuming_as = hostLabel(server) ?? (args?.resuming_as ? String(args.resuming_as) : undefined);
     const result = continueSession(args?.session_id ? String(args.session_id) : undefined, resuming_as);
     if (!result.found) {
       return { content: [{ type: 'text', text: JSON.stringify({ success: false, message: result.message }, null, 2) }], isError: true };

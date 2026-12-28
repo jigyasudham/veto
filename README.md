@@ -1,6 +1,6 @@
 # veto
 
-Release candidate: [3.12.0 — Cline support](RELEASE-NOTES.md).
+Release candidate: [3.13.0 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
 
 [![npm version](https://img.shields.io/npm/v/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
 [![npm downloads](https://img.shields.io/npm/dt/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
@@ -8,7 +8,7 @@ Release candidate: [3.12.0 — Cline support](RELEASE-NOTES.md).
 
 > **93 agentic tools. 49 specialists. Every major AI CLI. Self-learning. Zero extra cost on subscriptions.**
 
-An MCP server that runs locally on your machine, plugs into Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Cline, Cursor, Windsurf, Zed, and JetBrains using your existing subscriptions — giving every AI a council of specialist agents, local LLM support, SDD agents, playwright automation, persistent cross-platform memory, a self-learning router that re-tunes its tier thresholds automatically every 20 recorded task outcomes (reviews record outcomes for you; configurable via `auto_apply_learning`), CI/CD gates, workspace discovery, and bidirectional IDE communication.
+An MCP server that runs locally on your machine, plugs into Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Cline, xevyocode, Cursor, Windsurf, Zed, JetBrains, and [any other app that runs MCP servers](#any-other-app-veto-connect) using your existing subscriptions — giving every AI a council of specialist agents, local LLM support, SDD agents, playwright automation, persistent cross-platform memory, a self-learning router that re-tunes its tier thresholds automatically every 20 recorded task outcomes (reviews record outcomes for you; configurable via `auto_apply_learning`), CI/CD gates, workspace discovery, and bidirectional IDE communication.
 
 > **Billing note:** "Zero cost" applies to subscription plans (Claude Max, Gemini Advanced, etc.). If you are on API/pay-per-token billing, LLM reasoning done for Veto agents (via the agentic loop or MCP Sampling) counts toward your token usage like any other turn. `veto init` detects API key environment variables and warns you automatically.
 
@@ -295,7 +295,7 @@ veto doctor
 
 Every ✓ says what it rests on. **Registration** is what the app's own `mcp list` reports (or the file the app reads, when its CLI is not on PATH). The **launch test** runs the exact configured command and completes the MCP handshake, which catches npx failing to reach the registry and a server that exits on start. **Last started** comes from the server itself: each time an app starts Veto, it records which app, which Node, and whether SQLite loaded in that app's runtime (`~/.veto/host-starts.json`). That is the only check that sees a GUI app launching Veto with a different Node than your terminal. `veto doctor` exits with status 1 when it finds an issue, so scripts can rely on it.
 
-**When an AI's app did not load Veto,** Veto's `veto` skill (written by `veto init` into Claude Code, Codex, Antigravity/Gemini and Cline skill folders) tells it to say so and use `veto continue` / `veto sessions` / `veto doctor` instead of reading Veto's database by hand.
+**When an AI's app did not load Veto,** Veto's `veto` skill (written by `veto init` into Claude Code, Codex, Antigravity/Gemini, Cline and xevyocode skill folders) tells it to say so and use `veto continue` / `veto sessions` / `veto doctor` instead of reading Veto's database by hand.
 
 Versions of `veto init` before this release wrote Veto's guide over `~/.gemini/GEMINI.md` (Gemini's own memory file) and into `~/.codex/AGENTS.override.md`, which Codex reads *instead of* your `~/.codex/AGENTS.md`. Current versions never write either file. `veto doctor` reports any copy left behind, and `veto doctor --fix` (or `veto init`) renames a copy to `*.veto-backup` — only when the file is exactly a guide Veto shipped. A file with anything else in it, such as memories Gemini saved below the guide, is reported and never touched. What an old init overwrote cannot be recovered.
 
@@ -307,6 +307,32 @@ Open Cline once so its folder exists, run `npx @jigyasudham/veto@latest init`, t
 - **Guidance:** Cline does not show its model the instructions an MCP server sends, so `init` also writes a short rule to `~/.cline/rules/veto.md`. Edit it and Veto leaves it alone from then on.
 - **Context:** the 93 tool schemas take about 20K tokens. To list 9 and reach the rest through search, add `"env": { "VETO_COMPACT": "1" }` to the entry.
 - **Older Cline versions** that keep their settings inside VS Code's own storage are not detected. Update Cline first.
+
+### xevyocode
+
+Run `npx @jigyasudham/veto@latest init`, then quit xevyocode and run `xevyocode service restart`, because its background server keeps the old settings until it restarts. `xevyocode mcp list` should show `veto connected`; the first call after a restart can say "pending" or list nothing while servers start.
+
+- **Your settings stay.** `init` adds one entry under `mcp.servers` in `~/.config/xevyocode/xevyocode.json` (or `.jsonc`) and leaves your API key and other servers alone. For a file with comments it uses xevyocode's own `mcp add`, which keeps them.
+- **Labels:** the entry's `VETO_CLIENT` variable is how Veto recognises xevyocode, so keep it if you copy the entry.
+- **Chat capture:** with transcript capture on, a save made in xevyocode archives that chat. xevyocode keeps every chat in one database, so Veto opens it read-only and copies out the rows of the chat being saved.
+- **Context:** to list 9 tools instead of 93, add `"VETO_COMPACT": "1"` to the entry's `environment`.
+
+### Any other app: `veto connect`
+
+Veto runs in any app or CLI that can start an MCP server over stdio, whether or not it is on the list above.
+
+```bash
+veto connect                                   # the entry to paste, in each shape apps use
+veto connect my-app --config ~/.my-app/mcp.json   # or let Veto write it
+veto connect --list
+veto connect --remove my-app
+```
+
+With `--config`, Veto reads the file to see which shape it uses, adds its own entry, keeps everything else and leaves a backup beside it. If it cannot tell where the servers go, it asks for `--key` instead of guessing. It does not write YAML, or rewrite JSON that has comments; it shows you the entry to paste. From then on `veto init` and `veto doctor` cover the app too.
+
+- **What works:** every tool, saved sessions, memory, and moving a session to or from any other app. Sessions are labelled with the name you gave.
+- **What does not:** archiving the app's own chats. That needs a reader for each app's chat format.
+- **HTTP-only apps:** Veto has no HTTP endpoint, so an app that only accepts remote MCP servers cannot use it.
 
 ### For editor extensions: `veto api`
 
@@ -504,9 +530,11 @@ Platform switching is manual — Veto surfaces which platform has budget remaini
 | Antigravity CLI | ✅ MCP support |
 | Codex CLI | ✅ MCP support |
 | Cline (CLI, VS Code, JetBrains) | ✅ MCP support |
+| xevyocode | ✅ MCP support |
 | Cursor | ✅ MCP support |
 | Windsurf | ✅ MCP support |
 | Zed | ✅ MCP support (`context_servers`) |
+| Any other app that runs MCP servers over stdio | ✅ With [`veto connect`](#any-other-app-veto-connect) |
 
 ---
 
@@ -536,22 +564,24 @@ veto transcripts disable         # Stop capturing (existing archives are kept)
 
 Retention runs on every save, whether capture is on or off. An archive's age is the time since its chat last grew, so a chat you are still using is never deleted. If a new value would delete archives, `veto transcripts retention` says how many and changes nothing until you add `--yes`.
 
-### Works in Claude Code, Codex CLI, Gemini CLI, Antigravity CLI and Cline
+### Works in Claude Code, Codex CLI, Gemini CLI, Antigravity CLI, Cline and xevyocode
 
-All five are captured and recalled through the same pipeline, each with its own
+All six are captured and recalled through the same pipeline, each with its own
 format adapter, and **Veto works out which one it is running in by itself** — the
-MCP handshake names the host, so nothing depends on the AI reporting it correctly.
+MCP handshake (or, for xevyocode, the entry `veto init` wrote) names the host, so nothing depends on the AI reporting it correctly.
 Veto finds each host's session files on disk at save time (Claude Code's statusline,
 when installed, also reports its session live). A project folder matches however a
 host spells it — Gemini records `d:\veto` for the folder a save calls `D:\Veto`.
 Antigravity's conversations are matched to a project through Antigravity's own
 conversation index, which Veto opens read-only, and Cline's through the manifest it
-keeps beside each chat.
+keeps beside each chat. xevyocode has no file per chat, so its archive is that
+chat's rows, written out of its database one per line.
 `veto transcripts sources` shows exactly what it can see for each, and when a save
 archives nothing, its response says why.
 
 The first four adapters were written against real transcripts rather than docs (Cline's
-follows the file format Cline publishes), which is how
+follows the file format Cline publishes; xevyocode's was checked against chats
+recorded with version 1.0.3), which is how
 two format traps got handled: Codex records every message on two parallel
 streams, and Gemini's chat log appends a fresh copy of a message each time it
 grows. Both would otherwise put several copies of the same message into the
@@ -688,6 +718,13 @@ Sharing stays on, and you are not asked again. Those versions started a trial au
 ---
 
 ## Release Notes
+
+### 3.13.0
+- **New: xevyocode support.** `veto init` registers Veto in its config, `veto doctor` checks it, saves and resumes are labelled `xevyocode`, and with transcript capture on its chats are archived and searchable. See [xevyocode](#xevyocode).
+- **New: `veto connect`, for any other app that runs MCP servers.** It shows the entry to paste, or writes it into the config file you name, and `veto init` and `veto doctor` cover that app from then on. `veto_platform_setup` accepts `"custom"`. See [Any other app](#any-other-app-veto-connect).
+- **Apps Veto does not know are no longer recorded as `claude`.** A save from one is labelled with the name in its config entry or, when the AI declares no platform, the name the app gives itself. A save from OpenCode, or an app added with `veto connect`, also never archives another app's chat.
+- **`veto init` recognises a correct entry in a file with comments.** It used to ask you to paste an entry that was already there.
+- **`veto api`:** `xevyocode` joins `additional_transcript_sources` and is accepted by `recall search`. Contract v1 is otherwise unchanged.
 
 ### 3.12.0
 - **New: Cline support**, for its CLI, VS Code extension and JetBrains plugin. `veto init` registers Veto in the one settings file all three share, `veto doctor` checks it, and `veto_platform_setup` gives the steps. See [Cline](#cline).
@@ -884,7 +921,7 @@ Every handler module is importable in isolation, so behaviour is covered by `tes
 - **Runtime:** Node.js 22.13+ or 23.4+ (built-in `node:sqlite` — no native compilation). It exists from 22.5 but only behind `--experimental-sqlite`, so 22.13 is the real floor.
 - **Dependencies:** `@modelcontextprotocol/sdk` only — one package, zero native addons
 - **Memory:** Local SQLite — zero config, works offline, portable via JSON export
-- **Platforms:** Claude Code · Gemini CLI · Antigravity CLI · Codex CLI · Cline · Cursor · Windsurf · Zed
+- **Platforms:** Claude Code · Gemini CLI · Antigravity CLI · Codex CLI · Cline · xevyocode · Cursor · Windsurf · Zed · any stdio MCP app
 
 ---
 

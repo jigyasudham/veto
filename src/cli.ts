@@ -120,9 +120,10 @@ async function initCommand() {
   // where that host reads it; a file is written only when the CLI is absent,
   // and only a file the host is known to read.
   const { hostSpecs, detectHost, serverCommand } = await import('./cli/hosts.js');
+  const { allHostSpecs } = await import('./cli/connect.js');
   const { registerHost } = await import('./cli/register.js');
   const { command: npxBin, args: serverArgs } = serverCommand();
-  for (const spec of hostSpecs()) {
+  for (const spec of allHostSpecs()) {
     const installed = detectHost(spec);
     if (!installed.installed) {
       console.log(c.dim('  · ') + c.dim(`${spec.name} — not installed, skipping`));
@@ -288,7 +289,8 @@ sentence, then use the CLI, which runs the same code — \`veto continue <id> --
 
   if (configured === 0 && skipped === 0) {
     console.log(c.yellow('  ⚠  No AI tools detected.'));
-    console.log('  Install Claude Code, Gemini CLI, Antigravity CLI, Codex CLI, or Cline and run veto init again.');
+    console.log('  Install Claude Code, Gemini CLI, Antigravity CLI, Codex CLI, Cline, or xevyocode and run veto init again.');
+    console.log('  For any other app that supports MCP servers: veto connect');
     console.log('');
   } else {
     console.log('');
@@ -561,7 +563,7 @@ async function doctorCommand(fix = false, quick = false) {
       console.log(c.dim('  · transcript capture is off'));
     } else {
       const { captureFreshness, CAPTURED_SINCE } = await import('./transcripts/freshness.js');
-      const installedSources = (['claude', 'codex', 'gemini', 'antigravity', 'cline'] as const)
+      const installedSources = (['claude', 'codex', 'gemini', 'antigravity', 'cline', 'xevyocode'] as const)
         .filter(id => diagnoses.some(d => d.report.spec.id === id && d.level !== 'absent'));
       for (const f of captureFreshness({ captureSince: cs.consent_at ?? null, sources: installedSources })) {
         if (!f.lastSaveFromHost && !f.newestArchive) continue;
@@ -705,7 +707,7 @@ async function sessionsCommand() {
   }
   console.log('');
   if (!query && sessions.length < total) console.log(c.dim(`  ${total - sessions.length} older not shown — veto sessions --all, --limit N, or add a search word`));
-  console.log(c.dim('  Resume one: veto continue <first 8 characters> --as <claude|codex|gemini|antigravity|cline>'));
+  console.log(c.dim('  Resume one: veto continue <first 8 characters> --as <claude|codex|gemini|antigravity|cline|xevyocode>'));
   console.log(c.dim('  Tip: veto sessions --clean  removes auto-saves older than 7 days'));
   console.log('');
 }
@@ -1007,9 +1009,10 @@ async function transcriptsCommand() {
   }
 
   if (sub === 'sources') {
-    const { discoverCodexSessions, discoverGeminiSessions, discoverAntigravitySessions, discoverClineSessions, codexSessionsDir, geminiTmpDir, antigravityDir, clineSessionsDir } =
+    const { discoverCodexSessions, discoverGeminiSessions, discoverAntigravitySessions, discoverClineSessions, discoverXevyocodeSessions, codexSessionsDir, geminiTmpDir, antigravityDir, clineSessionsDir } =
       await import('./transcripts/discover.js');
     const projFlag = args.find(a => a.startsWith('--project='))?.split('=')[1];
+    const { xevyocodeDbPath } = await import('./xevyocode-paths.js');
     // projectKey, not normalizeProjectDir: Gemini records `d:\veto` for D:\Veto.
     const { projectKey } = await import('./transcripts/project-key.js');
     const want = projFlag ? projectKey(projFlag) : null;
@@ -1022,6 +1025,7 @@ async function transcriptsCommand() {
       ['gemini', discoverGeminiSessions, geminiTmpDir()],
       ['antigravity', discoverAntigravitySessions, antigravityDir()],
       ['cline', discoverClineSessions, clineSessionsDir()],
+      ['xevyocode', discoverXevyocodeSessions, xevyocodeDbPath()],
     ] as const) {
       let rows: { sourceSessionId: string; projectDir: string | null; mtimeMs: number }[] = [];
       try { rows = find(); } catch { rows = []; }
@@ -1059,7 +1063,7 @@ async function transcriptsCommand() {
     // Any CLI's session by default; --source=<app> narrows it.
     const id = args.find(a => !a.startsWith('--'));
     const source = args.find(a => a.startsWith('--source='))?.split('=')[1];
-    if (!id) { console.error(c.red('  Usage: veto transcripts show <source_session_id> [--source=claude|codex|gemini|antigravity|cline]')); process.exit(1); }
+    if (!id) { console.error(c.red('  Usage: veto transcripts show <source_session_id> [--source=claude|codex|gemini|antigravity|cline|xevyocode]')); process.exit(1); }
     const { showArchive, fmtBytes } = await import('./transcripts/manage.js');
     const { renderTOC } = await import('./transcripts/toc.js');
     const { renderFacts } = await import('./transcripts/pyramid.js');
@@ -1088,7 +1092,7 @@ async function transcriptsCommand() {
     if (all) r = purgeAll();
     else if (projFlag) r = purgeProject(projFlag);
     else if (id) r = purgeSession(id, source);
-    else { console.error(c.red('  Usage: veto transcripts purge <source_session_id> [--source=claude|codex|gemini|antigravity|cline] | --project=<dir> | --all')); process.exit(1); }
+    else { console.error(c.red('  Usage: veto transcripts purge <source_session_id> [--source=claude|codex|gemini|antigravity|cline|xevyocode] | --project=<dir> | --all')); process.exit(1); }
     console.log('');
     // Nothing matched is not a success: say so instead of a green "✓ Purged 0".
     if (r.archives === 0 && r.mappings === 0) {
@@ -1127,6 +1131,8 @@ function shortHelpCommand() {
   console.log(`  ${c.cyan('veto patterns')} ${c.dim('[prefix]')}      List learned agent/routing patterns`);
   console.log(`  ${c.cyan('veto routing')} ${c.dim('[status|enable|disable|reset|log]')}`);
   console.log(`                         Routing feedback loop (opt-in signal storage)`);
+  console.log(`  ${c.cyan('veto connect')} ${c.dim('[name] [--config <file>]')}`);
+  console.log(`                         Use Veto in any other app that supports MCP servers`);
   console.log(`  ${c.cyan('veto statusline')} ${c.dim('[install|uninstall|print|status|watch]')}`);
   console.log(`                         Compact Veto line under your AI CLI prompt (Claude Code),`);
   console.log(`                         or in a pane beside Codex/Gemini: veto statusline watch`);
@@ -1230,7 +1236,7 @@ function troubleshootCommand() {
   console.log(`  ${c.yellow('veto init fails on first run')}`);
   console.log(`  ${c.dim('→')} Veto does not require an API key — it uses your existing AI subscriptions via MCP`);
   console.log(`  ${c.dim('→')} Ensure Node.js >= 22.13 and run ${c.cyan('veto init')} from your project directory`);
-  console.log(`  ${c.dim('→')} Check that your AI client (Claude Code / Gemini / Codex / Antigravity / Cline) is installed`);
+  console.log(`  ${c.dim('→')} Check that your AI client (Claude Code / Gemini / Codex / Antigravity / Cline / xevyocode) is installed`);
   console.log('');
   console.log(`  ${c.yellow('veto_health shows degraded / components failing')}`);
   console.log(`  ${c.dim('→')} Run ${c.cyan('veto status')} for a summary of all components`);
@@ -1577,6 +1583,15 @@ switch (command) {
       console.error(c.red(`Error: ${err.message}`));
       process.exit(1);
     });
+    break;
+
+  case 'connect':
+    import('./cli/connect.js')
+      .then(m => { process.exitCode = m.runConnect(process.argv.slice(3), line => console.log(line)); })
+      .catch((err) => {
+        console.error(c.red(`Error: ${err.message}`));
+        process.exit(1);
+      });
     break;
 
   case 'status':

@@ -13,7 +13,6 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { JsonKey } from './hosts.js';
 
 export type ConfigRead =
   | { state: 'missing' }
@@ -81,16 +80,31 @@ export function readJsonConfig(path: string): ConfigRead {
   }
 }
 
+type Dict = Record<string, unknown>;
+export const isDict = (v: unknown): v is Dict => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** The object holding the servers. `key` may be a dotted path: OpenCode 2 nests them under `mcp.servers`. */
+export function serversAt(data: Dict, key: string): Dict | undefined {
+  let at: unknown = data;
+  for (const part of key.split('.')) at = isDict(at) ? at[part] : undefined;
+  return isDict(at) ? at : undefined;
+}
+
+/** A copy of `data` with the object at `key` replaced; everything beside the path is kept. */
+function withServers(data: Dict, key: string, servers: Dict): Dict {
+  const [head, ...rest] = key.split('.');
+  return { ...data, [head]: rest.length === 0 ? servers : withServers(isDict(data[head]) ? data[head] : {}, rest.join('.'), servers) };
+}
+
 /** The Veto entry as it sits in a config file, or undefined. */
-export function vetoEntry(read: ConfigRead, key: JsonKey): unknown {
-  if (read.state !== 'ok') return undefined;
-  const servers = read.data[key];
-  return servers && typeof servers === 'object' ? (servers as Record<string, unknown>).veto : undefined;
+export function vetoEntry(read: ConfigRead, key: string): unknown {
+  return read.state === 'ok' ? serversAt(read.data, key)?.veto : undefined;
 }
 
 export type MergeResult =
   | { result: 'created' | 'updated' | 'unchanged'; backup: string | null }
-  | { result: 'manual'; reason: string; snippet: string };
+  /** `comments`: the file is fine, but rewriting it would delete the user's comments. */
+  | { result: 'manual'; reason: string; snippet: string; comments?: boolean };
 
 /**
  * Put `entry` under `key.veto`, keeping every other server and setting. Empty
@@ -113,26 +127,41 @@ function mergedEntry(current: unknown, entry: Record<string, unknown>, defaults:
     return { ...old, transport: t.type === 'stdio' ? { ...t, ...entry } : { type: 'stdio', ...entry } };
   }
   // A remote server or Zed's nested command is a different shape; mixing the two would break it.
-  if ('url' in old || (old.command && typeof old.command === 'object')) return { ...entry, ...defaults };
-  return { ...old, ...entry };
+  // So would mixing `command: "npx"` with OpenCode's `command: ["npx", …]`.
+  if ('url' in old || isDict(old.command) || Array.isArray(old.command) !== Array.isArray(entry.command)) return { ...entry, ...defaults };
+  const next: Record<string, unknown> = { ...old, ...entry };
+  // Veto sets one variable of its own; the user's others stay.
+  for (const k of ['env', 'environment']) if (isDict(old[k]) && isDict(entry[k])) next[k] = { ...old[k], ...entry[k] };
+  return next;
 }
 
-export function mergeServerEntry(path: string, key: JsonKey, entry: Record<string, unknown>, defaults: Record<string, unknown> = {}): MergeResult {
+export function mergeServerEntry(path: string, key: string, entry: Record<string, unknown>, defaults: Record<string, unknown> = {}): MergeResult {
   const read = readJsonConfig(path);
-  const snippet = JSON.stringify({ [key]: { veto: { ...entry, ...defaults } } }, null, 2);
+  const snippet = JSON.stringify(withServers({}, key, { veto: { ...entry, ...defaults } }), null, 2);
   if (read.state === 'invalid') return { result: 'manual', reason: `not valid JSON (${read.error})`, snippet };
-  if (read.state === 'ok' && read.hasComments) return { result: 'manual', reason: 'it contains comments or trailing commas, which rewriting would delete', snippet };
 
-  const data: Record<string, unknown> = read.state === 'ok' ? { ...read.data } : {};
-  const servers = data[key] && typeof data[key] === 'object' && !Array.isArray(data[key])
-    ? { ...(data[key] as Record<string, unknown>) }
-    : {};
+  const data: Record<string, unknown> = read.state === 'ok' ? read.data : {};
+  const servers = { ...serversAt(data, key) };
   const next = mergedEntry(servers.veto, entry, defaults);
   if (JSON.stringify(servers.veto) === JSON.stringify(next)) return { result: 'unchanged', backup: null };
-  const existed = read.state === 'ok';
-  servers.veto = next;
-  data[key] = servers;
+  if (read.state === 'ok' && read.hasComments) return { result: 'manual', reason: 'it contains comments or trailing commas, which rewriting would delete', snippet, comments: true };
+  const backup = writeConfig(path, withServers(data, key, { ...servers, veto: next }));
+  return { result: read.state === 'ok' ? 'updated' : 'created', backup };
+}
 
+/** Take Veto out of a config file. `manual` when the file cannot be rewritten safely. */
+export function removeServerEntry(path: string, key: string): 'removed' | 'absent' | 'manual' {
+  const read = readJsonConfig(path);
+  if (read.state === 'invalid') return 'manual';
+  if (read.state !== 'ok' || vetoEntry(read, key) === undefined) return 'absent';
+  if (read.hasComments) return 'manual';
+  const { veto: _veto, ...others } = serversAt(read.data, key)!;
+  writeConfig(path, withServers(read.data, key, others));
+  return 'removed';
+}
+
+/** Returns the backup's path, or null when there was no file to back up. */
+function writeConfig(path: string, data: Record<string, unknown>): string | null {
   mkdirSync(dirname(path), { recursive: true });
   let backup: string | null = null;
   if (existsSync(path)) {
@@ -143,5 +172,5 @@ export function mergeServerEntry(path: string, key: JsonKey, entry: Record<strin
   const tmp = `${path}.veto-tmp`;
   writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
   renameSync(tmp, path);
-  return { result: existed ? 'updated' : 'created', backup };
+  return backup;
 }
