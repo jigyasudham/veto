@@ -1,4 +1,10 @@
-# Veto 3.13.1 — release candidate
+# Veto 3.13.2 — release candidate
+
+Simpler 3.13.0 notes in the documentation. Nothing Veto does has changed.
+
+---
+
+# Veto 3.13.1
 
 Clearer xevyocode wording in the documentation and the setup steps. Nothing Veto
 does has changed.
@@ -20,7 +26,7 @@ xevyocode support, and `veto connect` for any other app that runs MCP servers.
 
 What was checked, on Windows: the real xevyocode 1.0.3 (registration, the npx
 entry, tool calls, save, archive and search from a second chat) with a scripted
-stand-in for the model, and `veto connect` with the real OpenCode 1.19.6
+stand-in for the model, and `veto connect` with a separate MCP app
 (connects). Not checked: a chat with Xevyo's hosted models, and xevyocode on
 macOS or Linux.
 

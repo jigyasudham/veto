@@ -1,6 +1,6 @@
 # veto
 
-Release candidate: [3.13.1 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
+Release candidate: [3.13.2 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
 
 [![npm version](https://img.shields.io/npm/v/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
 [![npm downloads](https://img.shields.io/npm/dt/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
@@ -719,13 +719,16 @@ Sharing stays on, and you are not asked again. Those versions started a trial au
 
 ## Release Notes
 
+### 3.13.2
+- **Simpler 3.13.0 notes** in the documentation. Nothing Veto does has changed.
+
 ### 3.13.1
 - **Clearer xevyocode wording** in the documentation and the setup steps. Nothing Veto does has changed.
 
 ### 3.13.0
 - **New: xevyocode support.** `veto init` registers Veto in its config, `veto doctor` checks it, saves and resumes are labelled `xevyocode`, and with transcript capture on its chats are archived and searchable. See [xevyocode](#xevyocode).
 - **New: `veto connect`, for any other app that runs MCP servers.** It shows the entry to paste, or writes it into the config file you name, and `veto init` and `veto doctor` cover that app from then on. `veto_platform_setup` accepts `"custom"`. See [Any other app](#any-other-app-veto-connect).
-- **Apps Veto does not know are no longer recorded as `claude`.** A save from one is labelled with the name in its config entry or, when the AI declares no platform, the name the app gives itself. A save from OpenCode, or an app added with `veto connect`, also never archives another app's chat.
+- **Apps Veto does not know are no longer recorded as `claude`.** A save from one is labelled with the name in its config entry or, when the AI declares no platform, the name the app gives itself. A save from an app added with `veto connect` also never archives another app's chat.
 - **`veto init` recognises a correct entry in a file with comments.** It used to ask you to paste an entry that was already there.
 - **`veto api`:** `xevyocode` joins `additional_transcript_sources` and is accepted by `recall search`. Contract v1 is otherwise unchanged.
 
