@@ -88,8 +88,8 @@ export function clientSlug(name: string | null | undefined): string | null {
  * The name Veto's own entry in an app's config carries, as VETO_CLIENT.
  *
  * `veto init` and `veto connect` write it for apps whose handshake does not say
- * who they are: xevyocode, a fork, still introduces itself as "opencode", and
- * Veto has no marker for an app it has never heard of. A name the handshake does
+ * who they are: xevyocode does not give its own name there, and Veto has no
+ * marker for an app it has never heard of. A name the handshake does
  * settle wins, so an entry copied from one app's config into Claude Code's
  * cannot mislabel Claude.
  */

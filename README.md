@@ -1,6 +1,6 @@
 # veto
 
-Release candidate: [3.13.0 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
+Release candidate: [3.13.1 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
 
 [![npm version](https://img.shields.io/npm/v/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
 [![npm downloads](https://img.shields.io/npm/dt/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
@@ -313,7 +313,7 @@ Open Cline once so its folder exists, run `npx @jigyasudham/veto@latest init`, t
 Run `npx @jigyasudham/veto@latest init`, then quit xevyocode and run `xevyocode service restart`, because its background server keeps the old settings until it restarts. `xevyocode mcp list` should show `veto connected`; the first call after a restart can say "pending" or list nothing while servers start.
 
 - **Your settings stay.** `init` adds one entry under `mcp.servers` in `~/.config/xevyocode/xevyocode.json` (or `.jsonc`) and leaves your API key and other servers alone. For a file with comments it uses xevyocode's own `mcp add`, which keeps them.
-- **Labels:** xevyocode is a fork of OpenCode and introduces itself as "opencode". The entry's `VETO_CLIENT` variable is how Veto knows which one it is, so keep it if you copy the entry.
+- **Labels:** the entry's `VETO_CLIENT` variable is how Veto recognises xevyocode, so keep it if you copy the entry.
 - **Chat capture:** with transcript capture on, a save made in xevyocode archives that chat. xevyocode keeps every chat in one database, so Veto opens it read-only and copies out the rows of the chat being saved.
 - **Context:** to list 9 tools instead of 93, add `"VETO_COMPACT": "1"` to the entry's `environment`.
 
@@ -718,6 +718,9 @@ Sharing stays on, and you are not asked again. Those versions started a trial au
 ---
 
 ## Release Notes
+
+### 3.13.1
+- **Clearer xevyocode wording** in the documentation and the setup steps. Nothing Veto does has changed.
 
 ### 3.13.0
 - **New: xevyocode support.** `veto init` registers Veto in its config, `veto doctor` checks it, saves and resumes are labelled `xevyocode`, and with transcript capture on its chats are archived and searchable. See [xevyocode](#xevyocode).

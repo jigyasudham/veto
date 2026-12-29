@@ -389,8 +389,8 @@ export function getPlatformSetup(platform: SetupPlatform, vetoServerPath: string
       configKey:  'mcp.servers',
       installCmd: 'pip install xevyocode',
       notes: [
-        'xevyocode is a fork of OpenCode 2 and keeps servers under mcp.servers, with the command as one list.',
-        'It introduces itself as "opencode"; VETO_CLIENT in the entry is how Veto knows it is xevyocode.',
+        'xevyocode keeps servers under mcp.servers, with the command as one list.',
+        'VETO_CLIENT in the entry is how Veto recognises xevyocode, so keep it.',
         '`xevyocode mcp add` replaces an existing veto entry, dropping its timeout; `veto init` keeps it.',
         'Tools appear to the model as veto_veto_status and so on: xevyocode puts the server name first.',
         'All 93 tool schemas take about 20K tokens of context. To advertise 9 instead, add "VETO_COMPACT": "1" to the entry\'s environment.',

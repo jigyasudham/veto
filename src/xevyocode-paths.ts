@@ -1,6 +1,6 @@
-// Where xevyocode (Xevyo's fork of OpenCode 2) keeps its files. It resolves them
-// the XDG way on every system, Windows included, and still honours OpenCode's
-// own override variables (read from its 1.0.3 bundle, 2026-12-29).
+// Where xevyocode keeps its files. It resolves them the XDG way on every system,
+// Windows included, and honours the override variables below (read from its 1.0.3
+// bundle, 2026-12-29).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';

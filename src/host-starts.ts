@@ -76,7 +76,7 @@ export function recordHostStart(
     } catch { /* first write, or a damaged file: start over */ }
 
     const key = input.client.slice(0, 120);
-    // Two apps can share a client name (xevyocode and OpenCode both say "opencode").
+    // Two apps can share a client name; the label tells them apart.
     const id = input.label ? `${key} (${input.label})` : key;
     const prev = ledger.clients[id];
     ledger.clients[id] = {

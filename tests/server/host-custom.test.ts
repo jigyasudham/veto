@@ -1,5 +1,5 @@
-// xevyocode is a fork that still introduces itself as "opencode" (seen with
-// 1.0.3, 2026-12-29), and an app added with `veto connect` can use any name. The
+// xevyocode does not give its own name in the handshake (seen with 1.0.3,
+// 2026-12-29), and an app added with `veto connect` can use any name. The
 // VETO_CLIENT variable in Veto's own config entry is what tells them apart.
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -22,7 +22,7 @@ const platformOf = (id: string) => (getDb().prepare('SELECT platform FROM sessio
 
 describe('naming the app that hosts Veto', () => {
   it('uses the configured name only where the handshake does not settle it', () => {
-    as('opencode', 'xevyocode'); expect([detectHostApp(), hostLabel()]).toEqual(['xevyocode', 'xevyocode']);
+    as('other-app', 'xevyocode'); expect([detectHostApp(), hostLabel()]).toEqual(['xevyocode', 'xevyocode']);
     as('opencode'); expect([detectHostApp(), hostLabel()]).toEqual([null, 'opencode']);
     as('mcp-sdk', 'My App'); expect([detectHostApp(), hostLabel()]).toEqual([null, 'my-app']);
     as('claude-code', 'xevyocode'); expect(hostLabel()).toBe('claude');
@@ -33,7 +33,7 @@ describe('naming the app that hosts Veto', () => {
   });
 
   it('labels saves with it, whatever the model declared', async () => {
-    for (const [client, label, want] of [['opencode', 'xevyocode', 'xevyocode'], ['opencode', undefined, 'opencode'], ['sdk', 'my-app', 'my-app']] as const) {
+    for (const [client, label, want] of [['other-app', 'xevyocode', 'xevyocode'], ['opencode', undefined, 'opencode'], ['sdk', 'my-app', 'my-app']] as const) {
       as(client, label);
       for (const args of [{}, { platform: 'claude' }]) expect(platformOf((await save(args)).session_id)).toBe(want);
     }
@@ -54,11 +54,11 @@ describe('naming the app that hosts Veto', () => {
   it('keeps two apps with one client name apart in the start ledger', () => {
     const dir = mkdtempSync(join(tmpdir(), 'veto-starts-'));
     const path = join(dir, 's.json');
-    const rec = (label?: string) => recordHostStart({ client: 'opencode', label, veto_version: '1', sqlite_ok: true }, { path });
+    const rec = (label?: string) => recordHostStart({ client: 'other-app', label, veto_version: '1', sqlite_ok: true }, { path });
     rec('xevyocode'); rec(); rec('xevyocode');
     const starts = readHostStarts(path);
     expect(starts).toHaveLength(2);
-    expect(startsForHost('xevyocode', starts)).toMatchObject([{ client: 'opencode', label: 'xevyocode', starts: 2 }]);
+    expect(startsForHost('xevyocode', starts)).toMatchObject([{ client: 'other-app', label: 'xevyocode', starts: 2 }]);
     rmSync(dir, { recursive: true, force: true });
   });
 

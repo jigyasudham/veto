@@ -56,7 +56,7 @@ export function snippets(client: string): Snippet[] {
     { title: 'Most apps (JSON, "mcpServers")', text: json('mcpServers') },
     { title: 'VS Code and apps built on it (mcp.json, "servers")', text: json('servers') },
     { title: 'OpenCode 1 (opencode.json, "mcp")', text: json('mcp', 'opencode') },
-    { title: 'OpenCode 2 and its forks ("mcp.servers")', text: json('mcp.servers', 'opencode') },
+    { title: 'OpenCode 2 ("mcp.servers")', text: json('mcp.servers', 'opencode') },
     { title: 'TOML', text: `[mcp_servers.veto]\ncommand = "${command}"\nargs = [${quoted}]\nenv = { VETO_CLIENT = "${client}" }` },
     { title: 'YAML', text: `mcpServers:\n  veto:\n    command: ${command}\n    args: [${quoted}]\n    env:\n      VETO_CLIENT: ${client}` },
     { title: 'An app with a form, or its own "mcp add" command', text: `transport:   stdio\ncommand:     ${command}\narguments:   ${args.join(' ')}\nenvironment: VETO_CLIENT=${client}` },
