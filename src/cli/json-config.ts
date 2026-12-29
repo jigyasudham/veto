@@ -83,7 +83,7 @@ export function readJsonConfig(path: string): ConfigRead {
 type Dict = Record<string, unknown>;
 export const isDict = (v: unknown): v is Dict => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** The object holding the servers. `key` may be a dotted path: OpenCode 2 nests them under `mcp.servers`. */
+/** The object holding the servers. `key` may be a dotted path: some apps nest them under `mcp.servers`. */
 export function serversAt(data: Dict, key: string): Dict | undefined {
   let at: unknown = data;
   for (const part of key.split('.')) at = isDict(at) ? at[part] : undefined;
@@ -127,7 +127,7 @@ function mergedEntry(current: unknown, entry: Record<string, unknown>, defaults:
     return { ...old, transport: t.type === 'stdio' ? { ...t, ...entry } : { type: 'stdio', ...entry } };
   }
   // A remote server or Zed's nested command is a different shape; mixing the two would break it.
-  // So would mixing `command: "npx"` with OpenCode's `command: ["npx", …]`.
+  // So would mixing `command: "npx"` with the list form `command: ["npx", …]`.
   if ('url' in old || isDict(old.command) || Array.isArray(old.command) !== Array.isArray(entry.command)) return { ...entry, ...defaults };
   const next: Record<string, unknown> = { ...old, ...entry };
   // Veto sets one variable of its own; the user's others stay.

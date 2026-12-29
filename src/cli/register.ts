@@ -147,7 +147,7 @@ function entryFromJson(entry: unknown): { command: string; args: string[] } | nu
   const e = entry as Record<string, unknown>;
   // Cline's CLI nests it: { transport: { type, command, args } }
   if (e.transport && typeof e.transport === 'object') return entryFromJson(e.transport);
-  // OpenCode's: { command: [command, ...args] }
+  // The list form: { command: [command, ...args] }
   if (Array.isArray(e.command)) return e.command.length > 0 ? { command: String(e.command[0]), args: e.command.slice(1).map(String) } : null;
   // Zed's older shape nests it: { command: { path, args } }
   if (e.command && typeof e.command === 'object') {
