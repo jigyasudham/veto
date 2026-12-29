@@ -1,4 +1,10 @@
-# Veto 3.13.1 — release candidate
+# Veto 3.13.2 — release candidate
+
+Simpler 3.13.0 notes in the documentation. Nothing Veto does has changed.
+
+---
+
+# Veto 3.13.1
 
 Clearer xevyocode wording in the documentation and the setup steps. Nothing Veto
 does has changed.
