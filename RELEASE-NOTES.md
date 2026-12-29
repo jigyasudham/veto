@@ -1,4 +1,11 @@
-# Veto 3.13.0 — release candidate
+# Veto 3.13.1 — release candidate
+
+Clearer xevyocode wording in the documentation and the setup steps. Nothing Veto
+does has changed.
+
+---
+
+# Veto 3.13.0
 
 xevyocode support, and `veto connect` for any other app that runs MCP servers.
 

@@ -1,6 +1,6 @@
 # veto
 
-Release candidate: [3.13.0 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
+Release candidate: [3.13.1 — xevyocode, and any other MCP app](RELEASE-NOTES.md).
 
 [![npm version](https://img.shields.io/npm/v/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
 [![npm downloads](https://img.shields.io/npm/dt/@jigyasudham/veto)](https://www.npmjs.com/package/@jigyasudham/veto)
@@ -718,6 +718,9 @@ Sharing stays on, and you are not asked again. Those versions started a trial au
 ---
 
 ## Release Notes
+
+### 3.13.1
+- **Clearer xevyocode wording** in the documentation and the setup steps. Nothing Veto does has changed.
 
 ### 3.13.0
 - **New: xevyocode support.** `veto init` registers Veto in its config, `veto doctor` checks it, saves and resumes are labelled `xevyocode`, and with transcript capture on its chats are archived and searchable. See [xevyocode](#xevyocode).
